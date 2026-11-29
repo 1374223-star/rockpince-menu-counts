@@ -46,8 +46,6 @@
     s.textContent =
       '.rrba{display:block;margin:-2px 0 16px;max-width:440px;font-size:13px;line-height:1.45}' +
       '.rrba-band{margin:4px 0 18px}' +
-      '.rrba.rrba-news{margin:6px 0 0;max-width:420px}.rrba-news .rrba-t{min-height:46px;padding:6px 12px;gap:10px}' +
-      '.rrba-news .rrba-t svg{width:30px;height:30px;padding:7px}.rrba-news .rrba-l{font-size:14px}' +
       /* 2026-11-29 (owner: "make it a bit bigger and more noticable as a button"): a full-width button with a red bell */
       '.rrba .rrba-t{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;margin:0;padding:9px 14px;border:2px solid #e52421;border-radius:6px;' +
       'background:#0b3049;box-shadow:none;color:#fff;font:inherit;text-align:left;text-transform:none;letter-spacing:0;cursor:pointer;transition:background .15s}' +
@@ -72,7 +70,14 @@
       '.rrba .rrba-m{margin:8px 0 0;color:#ffb4ae}' +
       '.rrba .rrba-m:empty{display:none}' +
       '.rrba .rrba-d{margin:0;color:#c9d8e6}' +
-      '.rrba .rrba-d b{display:block;margin-bottom:3px;color:#fff}';
+      '.rrba .rrba-d b{display:block;margin-bottom:3px;color:#fff}' +
+      /* /rockhirek news cards (owner 2026-11-29: "the red outline on the értesitő gombs is too much here"): smaller, a thin
+         blue line instead of the red frame; the red bell stays the only accent. After the main rules, so they win. */
+      '.rrba.rrba-news{margin:8px 0 0;max-width:420px}' +
+      '.rrba.rrba-news .rrba-t{min-height:44px;padding:5px 12px;gap:10px;border:1px solid #2a5f85;background:rgba(11,48,73,.55)}' +
+      '.rrba.rrba-news .rrba-t:hover,.rrba.rrba-news .rrba-t:focus-visible{border-color:#9fd6f7;background:#123f5e}' +
+      '.rrba.rrba-news .rrba-t svg{width:28px;height:28px;padding:6px}' +
+      '.rrba.rrba-news .rrba-l{font-size:14px}.rrba.rrba-news .rrba-s{font-size:12px}';
     (document.head || document.documentElement).appendChild(s);
   }
 
