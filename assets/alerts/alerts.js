@@ -43,12 +43,18 @@
     var s = document.createElement('style');
     s.id = 'rrba-css';
     s.textContent =
-      '.rrba{display:block;margin:-6px 0 14px;max-width:440px;font-size:13px;line-height:1.45}' +
-      '.rrba-band{margin:2px 0 16px}' +
-      '.rrba .rrba-t{display:inline-flex;align-items:center;gap:7px;min-height:40px;margin:0;padding:4px 0;border:0;background:none;box-shadow:none;' +
-      'color:#9cc7e3;font:inherit;font-weight:600;text-align:left;text-transform:none;letter-spacing:0;cursor:pointer}' +
-      '.rrba .rrba-t:hover span,.rrba .rrba-t:focus-visible span{text-decoration:underline}' +
-      '.rrba .rrba-t svg{flex:none}' +
+      '.rrba{display:block;margin:-2px 0 16px;max-width:440px;font-size:13px;line-height:1.45}' +
+      '.rrba-band{margin:4px 0 18px}' +
+      /* 2026-11-29 (owner: "make it a bit bigger and more noticable as a button"): a full-width button with a red bell */
+      '.rrba .rrba-t{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;margin:0;padding:9px 14px;border:2px solid #e52421;border-radius:6px;' +
+      'background:#0b3049;box-shadow:none;color:#fff;font:inherit;text-align:left;text-transform:none;letter-spacing:0;cursor:pointer;transition:background .15s}' +
+      '.rrba .rrba-t:hover,.rrba .rrba-t:focus-visible{background:#123f5e}' +
+      '.rrba .rrba-t svg{flex:none;width:34px;height:34px;padding:8px;border-radius:50%;background:#e52421;color:#fff;box-sizing:border-box}' +
+      '.rrba .rrba-w{display:flex;flex-direction:column;min-width:0}' +
+      '.rrba .rrba-l{color:#fff;font-size:15px;font-weight:700;line-height:1.25}' +
+      '.rrba .rrba-s{margin-top:2px;color:#9cc7e3;font-size:12.5px;font-weight:400;line-height:1.3}' +
+      '.rrba .rrba-t[aria-expanded="true"]{border-bottom-left-radius:0;border-bottom-right-radius:0}' +
+      '.rrba .rrba-t.done{border-color:rgba(127,196,234,.45)}.rrba .rrba-t.done svg{background:#1f9d4a}' +
       '.rrba-f{margin:2px 0 0;padding:12px;border:1px solid rgba(127,196,234,.3);border-radius:4px;background:rgba(6,36,59,.55)}' +
       '.rrba-f[hidden]{display:none}' +
       '.rrba .rrba-i{margin:0 0 10px;color:#c9d8e6}' +
@@ -81,20 +87,23 @@
     var box = document.createElement('div');
     box.className = 'rrba' + (isBand ? ' rrba-band' : '');
     box.innerHTML =
-      '<button type="button" class="rrba-t" aria-expanded="false">' + BELL + '<span></span></button>' +
+      '<button type="button" class="rrba-t" aria-expanded="false">' + BELL +
+      '<span class="rrba-w"><span class="rrba-l"></span><span class="rrba-s">Újdonságok, akciók, koncertek, hírek</span></span></button>' +
       '<form class="rrba-f" hidden novalidate>' +
       '<p class="rrba-i"></p>' +
       '<div class="rrba-r"><input class="rrba-e" type="email" name="email" autocomplete="email" inputmode="email" placeholder="Email címed" aria-label="Email címed">' +
       '<button type="submit" class="rrba-b">Kérem</button></div>' +
       '<input class="rrba-h" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">' +
       '<p class="rrba-m" role="status"></p></form>';
-    var t = box.querySelector('.rrba-t'), label = t.querySelector('span'), f = box.querySelector('.rrba-f');
+    var t = box.querySelector('.rrba-t'), label = t.querySelector('.rrba-l'), f = box.querySelector('.rrba-f');
     var input = box.querySelector('.rrba-e'), btn = box.querySelector('.rrba-b'), msg = box.querySelector('.rrba-m');
     function setLabel() {
-      label.textContent = (asked()[bandNorm(band)] ? 'Értesítést kértél az új ' : 'Értesíts az új ') + band + ' termékekről';
+      var done = !!asked()[bandNorm(band)];
+      label.textContent = (done ? 'Feliratkoztál: ' : 'Értesíts mindenről, ami ') + band;
+      t.classList.toggle('done', done);
     }
     setLabel();
-    box.querySelector('.rrba-i').textContent = 'Emailt küldünk, ha új ' + band + ' termék érkezik: legfeljebb hetente egyet, és csak akkor, ha tényleg van újdonság. Bármikor leiratkozhatsz.';
+    box.querySelector('.rrba-i').textContent = 'Emailt küldünk, ha van hír. Bármikor leiratkozhatsz.';   /* owner 2026-11-29: no sending rules in customer texts */
     t.addEventListener('click', function () {
       var open = f.hidden;
       f.hidden = !open;
@@ -115,9 +124,9 @@
         if (r.ok) {
           remember(band);
           setLabel();
-          f.innerHTML = '<p class="rrba-d"><b>Már csak egy lépés</b></p>';
+          f.innerHTML = '<p class="rrba-d"><b>Kész, szólunk!</b></p>';   /* owner 2026-11-29: no confirmation email */
           var p = f.querySelector('.rrba-d');
-          p.appendChild(document.createTextNode('Ha ezt még nem kérted, pár percen belül kapsz egy megerősítő levelet. Csak a benne lévő gomb megnyomása után értesítünk. Ha nem találod, nézd meg a Spam mappát is.'));
+          p.appendChild(document.createTextNode(' Emailt küldünk, ha van hír.'));
           return;
         }
         msg.textContent = ERR[r.error] || ERR.other;
