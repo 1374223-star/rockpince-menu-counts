@@ -10,7 +10,8 @@
   var body = document.body, path = location.pathname;
   if (!body || /^\/(?:checkout|cart|kosar)(?:\/|$)/i.test(path) || /route=checkout/i.test(location.search)) { return; }
   var isProduct = /\bproduct-page-body\b/.test(body.className), isBand = /^\/zenekarok\/[^\/]+\/?$/.test(path);
-  if (!isProduct && !isBand) { return; }
+  var isNews = /^\/rockhirek\/?$/.test(path);     /* owner 2026-11-29: a follow button on every news card */
+  if (!isProduct && !isBand && !isNews) { return; }
 
   var BASE = window.RRBA_BASE || 'https://1374223-star.github.io/rockpince-menu-counts/assets/alerts/';
   var APP = 'https://script.google.com/macros/s/AKfycbyZxl9EjPVUhT8_JxnLLPP6aswr6g62pXVs3MqyfdTOLYV3kC3UxfUy84emPbJ8sp34tw/exec';
@@ -45,6 +46,8 @@
     s.textContent =
       '.rrba{display:block;margin:-2px 0 16px;max-width:440px;font-size:13px;line-height:1.45}' +
       '.rrba-band{margin:4px 0 18px}' +
+      '.rrba.rrba-news{margin:6px 0 0;max-width:420px}.rrba-news .rrba-t{min-height:46px;padding:6px 12px;gap:10px}' +
+      '.rrba-news .rrba-t svg{width:30px;height:30px;padding:7px}.rrba-news .rrba-l{font-size:14px}' +
       /* 2026-11-29 (owner: "make it a bit bigger and more noticable as a button"): a full-width button with a red bell */
       '.rrba .rrba-t{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;margin:0;padding:9px 14px;border:2px solid #e52421;border-radius:6px;' +
       'background:#0b3049;box-shadow:none;color:#fff;font:inherit;text-align:left;text-transform:none;letter-spacing:0;cursor:pointer;transition:background .15s}' +
@@ -85,7 +88,8 @@
 
   function make(band) {
     var box = document.createElement('div');
-    box.className = 'rrba' + (isBand ? ' rrba-band' : '');
+    box.className = 'rrba' + (isNews ? ' rrba-news' : isBand ? ' rrba-band' : '');
+    box.setAttribute('data-band', band);
     box.innerHTML =
       '<button type="button" class="rrba-t" aria-expanded="false">' + BELL +
       '<span class="rrba-w"><span class="rrba-l"></span><span class="rrba-s">Újdonságok, akciók, koncertek, hírek</span></span></button>' +
@@ -103,6 +107,7 @@
       t.classList.toggle('done', done);
     }
     setLabel();
+    box.rrbaLabel = setLabel;
     box.querySelector('.rrba-i').textContent = 'Emailt küldünk, ha van hír. Bármikor leiratkozhatsz.';   /* owner 2026-11-29: no sending rules in customer texts */
     t.addEventListener('click', function () {
       var open = f.hidden;
@@ -124,6 +129,7 @@
         if (r.ok) {
           remember(band);
           setLabel();
+          [].forEach.call(document.querySelectorAll('.rrba'), function (o) { if (o !== box && o.rrbaLabel && o.getAttribute('data-band') === band) { o.rrbaLabel(); } });
           f.innerHTML = '<p class="rrba-d"><b>Kész, szólunk!</b></p>';   /* owner 2026-11-29: no confirmation email */
           var p = f.querySelector('.rrba-d');
           p.appendChild(document.createTextNode(' Emailt küldünk, ha van hír.'));
@@ -154,8 +160,37 @@
     var i = keys[k] !== undefined ? keys[k] : data.a[k];
     return i === undefined ? '' : data.n[i];
   }
+  /* /rockhirek: news.js draws the cards (again after each filter tap); each card of a followable band gets its button at the
+     end of the text. The observer only reacts when the list is redrawn: no per-frame work. */
+  function newsCards(data) {
+    var keys = {};
+    data.n.forEach(function (n, i) { keys[bandNorm(n)] = i; });
+    function find(name) {
+      var parts = [name].concat(String(name).split(/\s*(?:,|&|\/|\s(?:és|and|x)\s)\s*/i)), i, k;
+      for (i = 0; i < parts.length; i++) {
+        k = bandNorm(parts[i].replace(/[™®]/g, ''));
+        if (k && keys[k] !== undefined) { return data.n[keys[k]]; }
+        if (k && data.a && data.a[k] !== undefined) { return data.n[data.a[k]]; }
+      }
+      return '';
+    }
+    function fill() {
+      [].forEach.call(document.querySelectorAll('#rrn-app .rrn-list .rrn-card'), function (c) {
+        var body = c.querySelector('.rrn-body'), bn = c.querySelector('.rrn-bn');
+        if (!body || !bn || body.querySelector('.rrba')) { return; }
+        var band = find(bn.textContent);
+        if (band) { body.appendChild(make(band)); }
+      });
+    }
+    var app = document.getElementById('rrn-app');
+    if (!app) { return; }
+    css();
+    fill();
+    if (window.MutationObserver) { new MutationObserver(fill).observe(app, { childList: true, subtree: true }); }
+  }
   function start(data) {
     window.__rrBaDone = true;  /* menu.js early header handover: the line is placed now, or never */
+    if (isNews) { if (data && data.n) { newsCards(data); } return; }
     var band = data && data.n && bandOf(data);
     if (!band || document.querySelector('.rrba') || !target()) { return; }
     css();

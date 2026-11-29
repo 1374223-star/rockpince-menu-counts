@@ -99,8 +99,13 @@
       '.rrn-list .rrn-body{display:flex;flex:1;flex-direction:column;gap:7px;min-width:0}.rrn-list .rrn-pic{width:84px;height:84px}' +
       '.rrn-list .rrn-ti{-webkit-line-clamp:4;font-size:17px}.rrn-links{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}' +
       '.rrn-links a{color:#9fd0ee!important}.rrn-on{border-color:#e52421!important;box-shadow:0 0 0 2px rgba(229,36,33,.35)}' +
-      '.rrn-cal{margin:0;padding:0;list-style:none}.rrn-cal li{display:flex;flex-wrap:wrap;gap:4px 12px;padding:10px 0;border-top:1px solid #1f4d6b;color:#c9dbe7;font-size:14px}' +
-      '.rrn-cal b{min-width:120px;color:#fff}.rrn-cal a{color:#9fd0ee!important}' +
+      /* Koncertnaptár (owner 2026-11-29): date | band + place | Jegyek, Pólók és egyéb termékek in straight columns;
+         phones: date, then band + place, then the two buttons side by side */
+      '.rrn-cal{margin:0;padding:0;list-style:none}.rrn-cal li{display:grid;grid-template-columns:170px minmax(0,1fr) auto;align-items:center;gap:6px 18px;padding:10px 0;border-top:1px solid #1f4d6b;color:#c9dbe7;font-size:14px;line-height:1.4}' +
+      '.rrn-cal .rrn-cd{white-space:nowrap;color:#fff;font-weight:700}.rrn-cal .rrn-cw{min-width:0}.rrn-cal .rrn-cw strong{color:#fff;font-weight:700}.rrn-cal .rrn-cw span{color:#c9dbe7}' +
+      '.rrn-cal .rrn-cb{display:flex;gap:8px}.rrn-cal .rrn-cbt{display:inline-flex;align-items:center;justify-content:center;flex:0 0 84px;min-height:36px;padding:0 10px;border:1px solid #3f84b0;border-radius:6px;box-sizing:border-box;color:#9fd0ee!important;font-size:13px;font-weight:600;text-decoration:none!important;white-space:nowrap}' +
+      '.rrn-cal .rrn-cbt:hover{background:#123f5e}.rrn-cal .rrn-shop{flex-basis:206px;border-color:#e52421;background:#e52421;color:#fff!important}.rrn-cal .rrn-shop:hover{background:#c41d1a}.rrn-cal .rrn-none{visibility:hidden}' +
+      '@media (max-width:767px){.rrn-cal li{grid-template-columns:minmax(0,1fr);gap:4px}.rrn-cal .rrn-cb{margin-top:4px}.rrn-cal .rrn-cbt{flex:1 1 0}.rrn-cal .rrn-shop{flex:2 1 0}.rrn-cal .rrn-none{display:none}}' +
       /* band pages and product pages */
       '.rrn-box{margin:28px 0 8px;padding:18px 20px;border:1px solid #1f4d6b;border-radius:10px;background:#0b2c45;color:#e8f1f7}' +
       '.rrn-box h3,.rrn-box h4{margin:0 0 6px;color:#fff;font-size:18px;font-weight:800;text-transform:uppercase}' +
@@ -302,10 +307,12 @@
       if (cal.length) {
         var ul = el('ul', 'rrn-cal');
         cal.forEach(function (c) {
-          var li = el('li');
-          li.appendChild(el('b', '', huDate(c.d)));
-          li.appendChild(el('span', '', [c.v, c.city].filter(Boolean).join(', ')));
-          if (c.u) { var t = el('a', '', 'Jegyek'); t.href = c.u; t.rel = 'nofollow noopener'; t.target = '_blank'; li.appendChild(t); }
+          var li = el('li'), what = el('span', 'rrn-cw'), btns = el('span', 'rrn-cb');     /* same columns as the /rockhirek calendar */
+          li.appendChild(el('b', 'rrn-cd', huDate(c.d)));
+          what.appendChild(el('span', '', [c.v, c.city].filter(Boolean).join(', ')));
+          li.appendChild(what);
+          if (c.u) { var t = el('a', 'rrn-cbt', 'Jegyek'); t.href = c.u; t.rel = 'nofollow noopener'; t.target = '_blank'; btns.appendChild(t); }
+          li.appendChild(btns);
           ul.appendChild(li);
         });
         box.appendChild(ul);
