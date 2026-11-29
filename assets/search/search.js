@@ -1522,8 +1522,8 @@
     shade.addEventListener('click', function () { sheet(false); });
     if (SEARCH_PAGE) {
       $.q.addEventListener('input', function () { S.text = $.q.value.trim(); change(110); });
-      $.q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); S.text = $.q.value.trim(); change(); $.q.blur(); } }, true);
-      if (HEAD) { window.moduleSearch = function () { S.text = $.q.value.trim(); change(); }; }
+      $.q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); if (submitText($.q.value.trim())) { return; } S.text = $.q.value.trim(); change(); $.q.blur(); } }, true);
+      if (HEAD) { window.moduleSearch = function () { if (submitText($.q.value.trim())) { return; } S.text = $.q.value.trim(); change(); }; }
       else { root.querySelector('.rrsx-x').addEventListener('click', function () { $.q.value = ''; S.text = ''; change(); $.q.focus(); }); }
     }
     $.sort.addEventListener('change', function () { S.sort = $.sort.value; change(); });
@@ -1584,6 +1584,40 @@
     window.__rrsxInfo = { split: m.split, built: m.built, scopeN: m.scopeN };
     ask(false);
   }
+  /* owner 2026-11-29 ("i cant subscribe to mastodon news when i search for mastodon like that ... this works:
+     /zenekarok/mastodon-polo-merch"): a search that is exactly a band with its own page (assets/seo/bandkeys.json, same list
+     and name rule as menu.js) opens that page. Only on a submitted search, never while typing. Band names that mostly match
+     other products stay a normal search (2026-11-29 count: under 80% of the title matches are the band's own products). */
+  var BANDKEYS = 'https://1374223-star.github.io/rockpince-menu-counts/assets/seo/bandkeys.json', bandKeys = null, bandWait = null;
+  var BAND_WORD = { death: 1, tankard: 1, poison: 1, rainbow: 1, trouble: 1, vader: 1, '1975': 1, police: 1, muse: 1, ghost: 1,
+    blur: 1, who: 1, mayhem: 1, prince: 1 };
+  function bandNorm(s) {   /* same as bandNorm in menu.js */
+    s = String(s).replace(/&/g, ' and ').replace(/’/g, "'");
+    if (s.normalize) { s = s.normalize('NFKD'); }
+    s = s.replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\x00-\x7f]/g, '');
+    s = s.replace(/\(.*?\)/g, ' ').replace(/[^a-z0-9]+/g, ' ').replace(/^\s+|\s+$/g, '');
+    return s.replace(/^the /, '').replace(/ /g, '');
+  }
+  function bandPage(text) {      /* '' unless the keys are loaded and the text is exactly a band with a page */
+    var k = bandNorm(text || ''), hit = bandKeys && k && !BAND_WORD[k] && bandKeys[k];
+    return hit && hit[0] && hit[0] !== location.pathname ? hit[0] : '';
+  }
+  function loadBandKeys(done) {
+    if (bandKeys) { done(); return; }
+    if (bandWait) { bandWait.push(done); return; }
+    bandWait = [done];
+    var x = new XMLHttpRequest(), fin = function () { var w = bandWait; bandWait = null; bandKeys = bandKeys || {}; w.forEach(function (f) { f(); }); };
+    x.open('GET', BANDKEYS);
+    x.timeout = 2500;
+    x.onload = function () { try { bandKeys = JSON.parse(x.responseText) || {}; } catch (e) { bandKeys = {}; } fin(); };
+    x.onerror = x.ontimeout = fin;
+    x.send();
+  }
+  function submitText(text) {    /* Enter or the search button on the search page */
+    var pg = bandPage(text);
+    if (pg) { location.href = pg; return true; }
+    return false;
+  }
   function start() {
     if (started) { return; }
     started = true;
@@ -1624,7 +1658,11 @@
     if (!pill) { css(); pill = document.createElement('button'); pill.type = 'button'; pill.id = 'rrsx-pill'; pill.textContent = 'Szűrők'; pill.setAttribute('aria-haspopup', 'dialog'); document.body.appendChild(pill); }
   }
   function boot() {
-    if (SEARCH_PAGE) { start(); return; }
+    if (SEARCH_PAGE && !PREVIEW && S.text && !location.hash.replace('#', '') && params.get('rrsx') !== '0') {
+      loadBandKeys(function () { var pg = bandPage(S.text); if (pg) { location.replace(pg); return; } start(); });
+      return;
+    }
+    if (SEARCH_PAGE) { loadBandKeys(function () {}); start(); return; }
     css();
     window.RRSX_LIVE = true;
     if (MOBILE.matches) {
