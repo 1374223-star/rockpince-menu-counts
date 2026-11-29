@@ -3249,7 +3249,7 @@
    localStorage rr-nlc-test = 1. Classes rr-cpw*. */
 (function () {
   'use strict';
-  var NLC_LIVE = false;
+  var NLC_LIVE = true;
   function on() {
     if (NLC_LIVE) { return true; }
     try { return localStorage.getItem('rr-nlc-test') === '1'; } catch (e) { return false; }
