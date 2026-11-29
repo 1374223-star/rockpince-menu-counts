@@ -6960,6 +6960,25 @@
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', go); } else { go(); }
 })();
 
+/* Size alerts (owner 2026-11-29): assets/alerts/size_alert.js, on product pages with a size choice, when the browser is idle.
+   Sizes the supplier makes but cannot deliver now show dimmed among the size buttons; tapping one opens an email field in
+   place (no confirmation email, the alert has the unsubscribe links: SizeAlerts.js). Data: assets/alerts/sizes/. No popup. */
+(function () {
+  if (window.__rrSzwLoad) { return; }
+  window.__rrSzwLoad = true;
+  function add() {
+    var s = document.createElement('script'); s.async = true;
+    s.src = 'https://1374223-star.github.io/rockpince-menu-counts/assets/alerts/size_alert.js';
+    document.head.appendChild(s);
+  }
+  function go() {
+    if (!document.body || !/\bproduct-page-body\b/.test(document.body.className)) { return; }
+    if (!document.querySelector('form#product select[name^="option["]')) { return; }
+    if (window.requestIdleCallback) { requestIdleCallback(add, { timeout: 3000 }); } else { setTimeout(add, 1500); }
+  }
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', go); } else { go(); }
+})();
+
 /* Same-style row (owner 2026-11-19): assets/looks/looks.js, on alternative clothes product pages only, when the browser
    is idle. Up to 10 pieces of the same Stílus under the shop's "Hasonló termékek"; data from the nightly build_looks.py. */
 (function () {
