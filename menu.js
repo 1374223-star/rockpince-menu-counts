@@ -7144,3 +7144,164 @@
     setTimeout(wait, 100);
   })();
 })();
+
+/* "Akik már megvették ezeket a termékeket" (owner 2026-11-29: "if you keep clicking on items nobody bought before you
+   keep seeing the same 5 items ... add some randomness to this or ... something based on the product"). Shoprenter's
+   bought-with module (product page and the "Kosárba raktad!" popup, both .module-boughtwith-wrapper) shows one fixed
+   list of 8 best sellers for every product without bought-together data: an AC/DC mug showed Phantom boots and a Punk
+   Rave coat. When a module shows that list, its cards are swapped for products of the same band (the band page the
+   "Még több ... termék" link points to) or else of the product's own category, in a new random order every time.
+   Real bought-together lists stay; a short real list (1 to 3) is topped up behind its real items. When no real item is
+   left the heading says "Ehhez ajánljuk". One same-site page fetch (kept 15 minutes per source), only for such modules;
+   on the product page only when the module nears the screen. GA4: rr_bw_fill, rr_bw_click (rr_where page/popup). */
+(function () {
+  'use strict';
+  if (window.__rrBw) { return; }
+  window.__rrBw = true;
+  /* the module's fallback list as seen on 2026-11-29; the same list on two different products is also learned */
+  var DEFAULT = ['264402', '254435', '166154', '266597', '166175', '173741', '251584', '181991'];
+  var SEEN = 'rr-bw-seen', TTL = 15 * 60000, WANT = 8;
+
+  function read(store, k) { try { return JSON.parse(store.getItem(k) || 'null'); } catch (e) { return null; } }
+  function write(store, k, v) { try { store.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode or full */ } }
+  function send(ev, p) { try { if (window.gtag) { window.gtag('event', ev, p); } } catch (e) { /* */ } }
+  function shuffle(a) {
+    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  function slides(mod) { return mod.querySelectorAll('.product-snapshot:not(.slick-cloned)'); }
+  function idOf(el) { var e = el && el.querySelector('[data-product-id]'); return e ? e.getAttribute('data-product-id') : ''; }
+  function shown(mod) { return [].map.call(slides(mod), idOf).filter(Boolean); }
+
+  /* true when this list is the module's fallback: mostly the known list, or the same list already seen on another product */
+  function isFallback(list, pid) {
+    if (list.length < 5) { return false; }
+    var sig = list.slice().sort().join(','), s = read(localStorage, SEEN) || {}, keys;
+    s[sig] = s[sig] || [];
+    if (s[sig].indexOf(pid) < 0) { s[sig].push(pid); }
+    keys = Object.keys(s);
+    if (keys.length > 20) { delete s[keys[0]]; }
+    write(localStorage, SEEN, s);
+    var known = list.filter(function (id) { return DEFAULT.indexOf(id) >= 0; }).length;
+    return known >= 5 || s[sig].length >= 2;
+  }
+
+  /* where to take related products from: the band page, else the product's category, else a search for the band word */
+  function sourceFor(onPage, name) {
+    var band = onPage && document.querySelector('a.rr-band');
+    if (band && band.getAttribute('href')) { return [band.getAttribute('href'), /\/zenekarok\//.test(band.href) ? 'band' : 'search']; }
+    if (onPage) {
+      var crumbs = document.querySelectorAll('.breadcrumb a, nav[aria-label*="breadcrumb"] a, [itemtype*="BreadcrumbList"] a');
+      var last = crumbs.length > 1 ? crumbs[crumbs.length - 1] : null;
+      if (last && last.getAttribute('href')) { return [last.getAttribute('href'), 'cat']; }
+    }
+    var word = String(name || '').split(' - ')[0].replace(/[™®]/g, '').trim();
+    if (word.length >= 3 && word.length <= 40) {
+      return ['/index.php?route=product/list&keyword=' + encodeURIComponent(word.toLowerCase()), 'search'];
+    }
+    return null;
+  }
+
+  /* product cards of a shop page: [[id, html], ...], kept in this tab for 15 minutes */
+  function pool(url, cb) {
+    var key = 'rr-bw:' + url, c = read(sessionStorage, key);
+    if (c && Date.now() - c.t < TTL && c.h && c.h.length) { cb(c.h); return; }
+    fetch(url, { credentials: 'include' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (html) {
+      var doc = new DOMParser().parseFromString(html, 'text/html'), out = [], seen = {};
+      [].forEach.call(doc.querySelectorAll('.product-card'), function (card) {
+        var id = idOf(card) || ((card.querySelector('[data-id]') || {}).getAttribute ? card.querySelector('[data-id]').getAttribute('data-id') : '');
+        if (!id || seen[id] || out.length >= 48) { return; }
+        seen[id] = 1;
+        out.push([id, card.outerHTML]);
+      });
+      write(sessionStorage, key, { t: Date.now(), h: out });
+      cb(out);
+    }).catch(function () { cb([]); });
+  }
+
+  function fill(mod, pid, name, onPage) {
+    var where = onPage ? 'page' : 'popup', list = shown(mod), fallback = isFallback(list, pid);
+    var real = fallback ? [] : list;
+    if (!fallback && list.length >= 4) { return; }          /* a real bought-together list: leave it alone */
+    var src = sourceFor(onPage, name);
+    if (!src) { return; }
+    pool(src[0], function (cards) {
+      var fresh = shuffle(cards.filter(function (c) { return c[0] !== pid && real.indexOf(c[0]) < 0; }));
+      if (!fresh.length) { return; }
+      var swap = {}, n = 0, done = 0;
+      list.forEach(function (id) { if (real.indexOf(id) < 0 && fresh[n]) { swap[id] = fresh[n++]; } });
+      [].forEach.call(mod.querySelectorAll('.product-snapshot'), function (s) {   /* clones too, so a looping slider matches */
+        var c = swap[idOf(s)], old = s.querySelector('.product-card');
+        if (!c || !old) { return; }
+        var tmp = document.createElement('div');
+        tmp.innerHTML = c[1];
+        var neu = tmp.firstElementChild;
+        if (!neu) { return; }
+        neu.setAttribute('data-rr-bw', '1');
+        old.parentNode.replaceChild(neu, old);
+        done++;
+      });
+      /* a short real list: add related cards behind the real ones (the theme's slider takes new slides) */
+      var $ = window.jQuery, slider = mod.querySelector('.slick-initialized');
+      if (!fallback && $ && $.fn && $.fn.slick && slider) {
+        var model = slides(mod)[0];
+        while (n < fresh.length && slides(mod).length < WANT) {
+          var wrap = model ? model.cloneNode(false) : document.createElement('div');
+          wrap.className = String(model ? model.className : 'product-snapshot list_div_item').replace(/\bslick-\S+/g, '').trim();
+          wrap.removeAttribute('data-slick-index'); wrap.removeAttribute('aria-hidden'); wrap.removeAttribute('tabindex'); wrap.removeAttribute('style');
+          wrap.innerHTML = fresh[n++][1];
+          if (wrap.firstElementChild) { wrap.firstElementChild.setAttribute('data-rr-bw', '1'); }
+          try { $(slider).slick('slickAdd', wrap.outerHTML); done++; } catch (e) { break; }
+        }
+      }
+      if (!done) { return; }
+      if (!real.length) {
+        var h = mod.querySelector('h3, .module-head-title');
+        if (h) { h.textContent = 'Ehhez ajánljuk'; }
+      }
+      send('rr_bw_fill', { rr_src: src[1], rr_where: where });
+      if (!mod.getAttribute('data-rr-bw-click')) {
+        mod.setAttribute('data-rr-bw-click', '1');
+        mod.addEventListener('click', function (e) {
+          if (e.target.closest && e.target.closest('[data-rr-bw] a, [data-rr-bw] button')) { send('rr_bw_click', { rr_where: where }); }
+        });
+      }
+    });
+  }
+
+  function scan() {
+    [].forEach.call(document.querySelectorAll('.module-boughtwith-wrapper'), function (mod) {
+      if (mod.getAttribute('data-rr-bw') || mod.parentNode.closest('.module-boughtwith-wrapper')) { return; }
+      var inPop = !!mod.closest('.cart-popup__product-module, .fancybox-container, .cart-popup__box');
+      if (!shown(mod).length) { return; }                     /* not filled in yet: the next check takes it */
+      mod.setAttribute('data-rr-bw', '1');
+      var pid = '', name = '', onPage = !inPop && /product-page-body/.test(document.body.className);
+      if (inPop) {
+        var box = mod.closest('.fancybox-container, .cart-popup__box') || document;
+        var a = [].filter.call(box.querySelectorAll('a[href]'), function (x) { return /-\d{5,}(\?|#|$)/.test(x.getAttribute('href')) && !x.closest('.module-boughtwith-wrapper'); })[0];
+        pid = a ? (a.getAttribute('href').match(/-(\d{5,})(\?|#|$)/) || [])[1] || '' : '';
+        name = a ? (a.textContent.trim() || (a.querySelector('img') || {}).alt || '') : '';
+        if (/product-page-body/.test(document.body.className)) {       /* the popup on a product page is about that product */
+          var pin = document.querySelector('.product-cart-box input[name="product_id"]');
+          if (pin && (!pid || pid === pin.value)) { pid = pin.value; onPage = true; }
+        }
+      } else if (onPage) {
+        var inp = document.querySelector('.product-cart-box input[name="product_id"]'), h1 = document.querySelector('h1');
+        pid = inp ? inp.value : '';
+        name = h1 ? h1.textContent.trim() : '';
+      }
+      if (!pid) { return; }
+      if (inPop || !window.IntersectionObserver) { fill(mod, pid, name, onPage); return; }
+      var io = new IntersectionObserver(function (en) {
+        if (en[0].isIntersecting) { io.disconnect(); setTimeout(function () { fill(mod, pid, name, onPage); }, 50); }
+      }, { rootMargin: '600px 0px' });
+      io.observe(mod);
+    });
+  }
+  function later() { setTimeout(scan, 300); setTimeout(scan, 1200); setTimeout(scan, 2500); }
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', later); } else { later(); }
+  if (window.MutationObserver && document.body) {     /* the popup is added to <body> when something goes in the basket */
+    var bt = null;
+    new MutationObserver(function () { clearTimeout(bt); bt = setTimeout(later, 200); }).observe(document.body, { childList: true });
+  }
+})();
