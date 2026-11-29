@@ -959,17 +959,19 @@
   }
   function buildSections() {
     var order = facetOrder(), colour = order.filter(function (fi) { return M.facets[fi][0] === 'colour'; }), sizeF = order.filter(function (fi) { return M.facets[fi][0] === 'size'; });
-    function facetSec(fi) { var f = M.facets[fi]; return sec('f' + fi, f[1], f[0] === 'colour' ? '<div class="rrsx-cols" data-l></div>' : f[0] === 'size' ? '<div class="rrsx-chips" data-l></div>' : findBox('f' + fi, f[1] + ' keresése') + '<div data-l></div>', f[0] === 'colour' || f[0] === 'size'); }
+    function facetSec(fi) { var f = M.facets[fi]; return sec('f' + fi, f[1], f[0] === 'colour' ? '<div class="rrsx-cols" data-l></div>' : f[0] === 'size' ? '<div class="rrsx-chips" data-l></div>' : findBox('f' + fi, f[1] + ' keresése') + '<div data-l></div>', f[0] === 'size' || (f[0] === 'colour' && !MOBILE.matches)); }
     var h = '<div class="rrsx-tog" data-sec="tog">' +
       '<button type="button" class="rrsx-sw" data-tg="sale" aria-pressed="false"><span>Csak akciós</span><b></b><i aria-hidden="true"></i></button>' +
       '<button type="button" class="rrsx-sw" data-tg="fresh" aria-pressed="false" hidden><span>Új termékek</span><b></b><i aria-hidden="true"></i></button></div>';
     var price = sec('price', 'Ár', '<div class="rrsx-hist" data-p="hist" aria-hidden="true">' + new Array(BUCKETS + 1).join('<u></u>') + '</div><div class="rrsx-range"><input data-p="r1" type="range" min="0" max="1000" value="0" aria-label="Legalacsonyabb ár"><input data-p="r2" type="range" min="0" max="1000" value="1000" aria-label="Legmagasabb ár"></div>' +
       '<div class="rrsx-pr"><input data-p="p1" type="number" inputmode="numeric" min="0" aria-label="Ár ettől (Ft)"><span>és</span><input data-p="p2" type="number" inputmode="numeric" min="0" aria-label="Ár eddig (Ft)"><span>Ft</span></div>', true);
     h = price + h;      /* owner 2026-11-19: price is the first group */
-    sizeF.forEach(function (fi) { h += facetSec(fi); });      /* Méret right after Ár (2026-11-29) */
-    colour.forEach(function (fi) { h += facetSec(fi); });
-    h += sec('types', 'Termék típusa', findBox('types', 'Típus keresése') + '<div data-l></div>', true);
+    /* owner 2026-11-29: "size, sex, type of clothing need to be the next ones": Ár, Méret, Kinek, Termék típusa, then Szín
+       and the rest (replaces the 2026-11-19 rule that put the style groups above Termék típusa). Szín starts closed on phones. */
+    sizeF.forEach(function (fi) { h += facetSec(fi); });
     h += sec('gen', 'Kinek', '<div class="rrsx-chips" data-l></div>', true);
+    h += sec('types', 'Termék típusa', findBox('types', 'Típus keresése') + '<div data-l></div>', true);
+    colour.forEach(function (fi) { h += facetSec(fi); });
     var rest = '';
     bandGroups().forEach(function (g) { rest += sec(g.key, g.label, findBox(g.key, g.label + ' keresése') + '<div data-l></div>', false); });
     order.forEach(function (fi) { if (colour.indexOf(fi) < 0 && sizeF.indexOf(fi) < 0) { rest += facetSec(fi); } });
@@ -1006,7 +1008,7 @@
     }).filter(function (x) { return x.names > 1; }).sort(function (a, b) { return b.sum - a.sum; });
     var strong = p.rank.filter(function (r) { return r[1]; }), most = ADVANCED ? 6 : 4, lead = strong.slice(0, most).map(function (r) { return r[0]; });
     var altLead = [];
-    if (p.alt) {     /* owner 2026-11-19: on alternative clothes the style and theme groups come right after Szín, open */
+    if (p.alt) {     /* alternative clothes: the style and theme groups lead the groups after Szín */
       ALT_FIRST.forEach(function (key) { p.rank.forEach(function (r) { if (M.facets[r[0]][0] === key) { altLead.push(r[0]); } }); });
       lead = altLead.concat(lead.filter(function (f) { return altLead.indexOf(f) < 0; })).slice(0, Math.max(most, altLead.length));
     }
@@ -1021,14 +1023,15 @@
       if (s.size) { s.allowed = !!p.size; s.on = false; s.kept = {}; return; }
       s.allowed = false; s.on = false; s.order = null; s.nextOrder = 0; s.all = false; s.el.hidden = true; s.el.open = false; s.dirty = true; $.spare.appendChild(s.el);
     });
-    var phone = MOBILE.matches, opens = groups.length ? (phone ? 0 : 1) : (phone ? 1 : 2);
-    $.body.insertBefore($.main, p.alt ? secs.types.el : $.xbtn);     /* alternative clothes: styles above Termék típusa */
+    /* below Szín; only one of them starts open on a computer, none on a phone (the first four groups are open already) */
+    var phone = MOBILE.matches;
+    $.body.insertBefore($.main, $.xbtn);
     if (p.alt) {
-      lead.forEach(function (f, i) { var s = secs['f' + f]; s.allowed = true; s.el.open = altLead.indexOf(f) >= 0 && i < (phone ? 1 : 2); $.main.appendChild(s.el); });
+      lead.forEach(function (f, i) { var s = secs['f' + f]; s.allowed = true; s.el.open = !phone && i === 0; $.main.appendChild(s.el); });
       if (groups.length) { var brand = secs[groups[0].g.key]; brand.allowed = true; brand.el.open = false; $.main.appendChild(brand.el); }
     } else {
-      if (groups.length) { var first = secs[groups[0].g.key]; first.allowed = true; first.el.open = true; $.main.appendChild(first.el); }
-      lead.forEach(function (f, i) { var s = secs['f' + f]; s.allowed = true; s.el.open = i < opens; $.main.appendChild(s.el); });
+      if (groups.length) { var first = secs[groups[0].g.key]; first.allowed = true; first.el.open = !phone; $.main.appendChild(first.el); }
+      lead.forEach(function (f, i) { var s = secs['f' + f]; s.allowed = true; s.el.open = !phone && !groups.length && i === 0; $.main.appendChild(s.el); });
     }
     groups.slice(1).forEach(function (x) { var s = secs[x.g.key]; s.allowed = true; $.xtra.appendChild(s.el); });
     more.forEach(function (f) { var s = secs['f' + f]; s.allowed = true; $.xtra.appendChild(s.el); });
@@ -1167,11 +1170,11 @@
     var genCount = 0; M.genders.forEach(function (x, i) { if (m.cG[i + 1]) { genCount++; } });
     setSec(g, genCount > 1 || S.genders.length > 0, S.genders.length);
     if (!g.el.hidden) {
-      g.kept = g.kept || {};
+      /* owner 2026-11-29: "kinek should include children too": all three chips always show (Férfi / Unisex, Női, Gyerek);
+         one with nothing in the current results is greyed out instead of hidden */
       setHtml(g.list, M.genders.map(function (x, i) {
         var on = S.genders.indexOf(i) >= 0, c = m.cG[i + 1];
-        if (c) { g.kept[i] = 1; }
-        return c || on || g.kept[i] ? '<button type="button" class="rrsx-chip' + (on ? ' on' : '') + '" data-k="g" data-v="' + i + '" aria-pressed="' + on + '"' + (c || on ? '' : ' disabled') + '>' + esc(x) + '<small style="display:inline-block;min-width:' + n(Math.max(P ? P.gc[i + 1] : 0, c)).length + 'ch">' + n(c) + '</small></button>' : '';
+        return '<button type="button" class="rrsx-chip' + (on ? ' on' : '') + '" data-k="g" data-v="' + i + '" aria-pressed="' + on + '"' + (c || on ? '' : ' disabled') + '>' + esc(x) + '<small style="display:inline-block;min-width:' + n(Math.max(P ? P.gc[i + 1] : 0, c)).length + 'ch">' + n(c) + '</small></button>';
       }).join(''));
     }
     drawPrice(m);
