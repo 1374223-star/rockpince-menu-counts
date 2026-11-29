@@ -1,7 +1,11 @@
 /* Band alerts (owner 2026-11-18: "just dont want people spammed or too many popups, make everything sensible").
-   A small link under the band link of a product page and under the title of a band page. Tapping it opens an email field in
+   The "Értesíts mindenről, ami <band>" button under the band link of a product page, under the title of a band page, under
+   the heading of a search for exactly a band name, and on every /rockhirek news card. Tapping it opens an email field in
    place. Nothing opens by itself: no popup, no overlay. The request goes to the order tracker web app (POST ?rr=ba,
-   BandAlerts.js), which sends a confirmation email; alerts start only after the person confirms.
+   BandAlerts.js); the sign-up is active at once, every letter has unsubscribe links (owner 2026-11-29).
+   Band pages and band searches (owner 2026-11-29: "wasnt it that the band related news, at least some, would be visible when
+   looking up a band like that on top?"): the box also shows the band's newest Rockhírek headline and next concert
+   (news branch data, b/<band>.json), placed together with the button so the page moves once.
    Band list: bands.json, written by rockoff-upload/src/alerts/band_alerts.py --bands. No per-frame work, no scroll listener. */
 (function () {
   'use strict';
@@ -11,8 +15,13 @@
   if (!body || /^\/(?:checkout|cart|kosar)(?:\/|$)/i.test(path) || /route=checkout/i.test(location.search)) { return; }
   var isProduct = /\bproduct-page-body\b/.test(body.className), isBand = /^\/zenekarok\/[^\/]+\/?$/.test(path);
   var isNews = /^\/rockhirek\/?$/.test(path);     /* owner 2026-11-29: a follow button on every news card */
-  if (!isProduct && !isBand && !isNews) { return; }
+  var isSearch = /\bsearch-list-body\b/.test(body.className), query = '';
+  if (isSearch) { try { query = new URLSearchParams(location.search).get('keyword') || ''; } catch (e) { query = ''; } }
+  if (!isProduct && !isBand && !isNews && !(isSearch && query)) { return; }
 
+  var NEWS = window.RRN_DATA || 'https://raw.githubusercontent.com/1374223-star/rockpince-menu-counts/news/';
+  var HUB = '/rockhirek';
+  var MONTHS = ['jan.', 'febr.', 'márc.', 'ápr.', 'máj.', 'jún.', 'júl.', 'aug.', 'szept.', 'okt.', 'nov.', 'dec.'];
   var BASE = window.RRBA_BASE || 'https://1374223-star.github.io/rockpince-menu-counts/assets/alerts/';
   var APP = 'https://script.google.com/macros/s/AKfycbyZxl9EjPVUhT8_JxnLLPP6aswr6g62pXVs3MqyfdTOLYV3kC3UxfUy84emPbJ8sp34tw/exec';
   var KEY = 'rr-ba-asked';
@@ -77,7 +86,15 @@
       '.rrba.rrba-news .rrba-t{min-height:44px;padding:5px 12px;gap:10px;border:1px solid #2a5f85;background:rgba(11,48,73,.55)}' +
       '.rrba.rrba-news .rrba-t:hover,.rrba.rrba-news .rrba-t:focus-visible{border-color:#9fd6f7;background:#123f5e}' +
       '.rrba.rrba-news .rrba-t svg{width:28px;height:28px;padding:6px}' +
-      '.rrba.rrba-news .rrba-l{font-size:14px}.rrba.rrba-news .rrba-s{font-size:12px}';
+      '.rrba.rrba-news .rrba-l{font-size:14px}.rrba.rrba-news .rrba-s{font-size:12px}' +
+      /* band search box, and the news lines on band pages and band searches */
+      '.rrba.rrba-search{margin:0 0 18px}' +
+      '.rrba .rrba-nw{display:flex;flex-direction:column;gap:6px;margin:9px 0 0}' +
+      '.rrba .rrba-nl{display:flex;align-items:baseline;gap:8px;min-width:0;color:#fff!important;font-size:13.5px;line-height:1.35;text-decoration:none!important}' +
+      '.rrba .rrba-nl:hover .rrba-nt,.rrba .rrba-nl:focus-visible .rrba-nt{text-decoration:underline}' +
+      '.rrba .rrba-tag{flex:none;padding:1px 6px;border-radius:3px;background:#123f5c;color:#9fd6f7;font-size:10.5px;font-weight:700;letter-spacing:.04em;line-height:1.5;text-transform:uppercase}' +
+      '.rrba .rrba-n-death .rrba-tag{background:#3a4148;color:#dde3e8}' +
+      '.rrba .rrba-nt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}';
     (document.head || document.documentElement).appendChild(s);
   }
 
@@ -93,7 +110,7 @@
 
   function make(band) {
     var box = document.createElement('div');
-    box.className = 'rrba' + (isNews ? ' rrba-news' : isBand ? ' rrba-band' : '');
+    box.className = 'rrba' + (isNews ? ' rrba-news' : isBand ? ' rrba-band' : isSearch ? ' rrba-band rrba-search' : '');
     box.setAttribute('data-band', band);
     box.innerHTML =
       '<button type="button" class="rrba-t" aria-expanded="false">' + BELL +
@@ -148,22 +165,61 @@
 
   function target() {
     if (isBand) { return document.querySelector('.rr-h1row') || document.querySelector('h1'); }
+    /* search page: under the "Keresés" heading of the search filter's page (search.js), above its filter column and results,
+       which it redraws; before it is there, under the shop's own heading */
+    if (isSearch) { return document.querySelector('#rrsx-root > .rrsx-wrap') || document.querySelector('.page-head-title'); }
     return document.querySelector('.rr-band') || document.querySelector('.product-page-middle h1, .product-page-top__row h1');
   }
   function place(box) {
     var at = target();
-    if (at && at.parentNode && box.previousElementSibling !== at) { at.parentNode.insertBefore(box, at.nextSibling); }
+    if (!at || !at.parentNode) { return; }
+    if (at.classList.contains('rrsx-wrap')) { if (box.nextElementSibling !== at) { at.parentNode.insertBefore(box, at); } return; }
+    if (box.previousElementSibling !== at) { at.parentNode.insertBefore(box, at.nextSibling); }
   }
-  function bandOf(data) {
-    if (isBand) { return data.n[data.p[path.replace(/\/$/, '').split('/').pop()]]; }
-    var h = document.querySelector('.product-page-middle h1, .product-page-top__row h1');
-    if (!h || h.textContent.indexOf(' - ') < 0) { return ''; }
-    var k = bandNorm(h.textContent.split(' - ')[0].replace(/[™®]/g, ''));
+  function byKey(data, k) {
     if (!k) { return ''; }
     var keys = {};
     data.n.forEach(function (n, i) { keys[bandNorm(n)] = i; });
     var i = keys[k] !== undefined ? keys[k] : data.a[k];
     return i === undefined ? '' : data.n[i];
+  }
+  function bandOf(data) {
+    if (isBand) { return data.n[data.p[path.replace(/\/$/, '').split('/').pop()]]; }
+    if (isSearch) { return byKey(data, bandNorm(query)); }     /* only a search for exactly a band name */
+    var h = document.querySelector('.product-page-middle h1, .product-page-top__row h1');
+    if (!h || h.textContent.indexOf(' - ') < 0) { return ''; }
+    return byKey(data, bandNorm(h.textContent.split(' - ')[0].replace(/[™®]/g, '')));
+  }
+  function huDate(d) {
+    var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(d || '');
+    return m ? m[1] + '. ' + MONTHS[+m[2] - 1] + ' ' + (+m[3]) + '.' : '';
+  }
+  /* the band's news file (Rockhírek nightly); done(null) when there is none */
+  function getNews(band, done) {
+    var x = new XMLHttpRequest();
+    x.open('GET', NEWS + 'b/' + bandNorm(band) + '.json');
+    x.onload = function () { var d = null; if (x.status === 200) { try { d = JSON.parse(x.responseText); } catch (e) { /* bad */ } } done(d); };
+    x.onerror = function () { done(null); };
+    x.send();
+  }
+  /* up to two lines under the button: the newest headline (60 days) and the next concert, each a link */
+  function newsLine(box, d) {
+    if (!d || box.querySelector('.rrba-nw')) { return; }
+    var now = Date.now(), rows = [], block = isBand && document.querySelector('#rrn-band, .footer-seo .rrn-band');
+    var it = (d.items || []).filter(function (x) { return now - Date.parse(x.t) < 60 * 864e5; })[0], c = (d.cal || [])[0];
+    if (it) { rows.push([it.l, it.y, it.h, block ? '#rrn-band' : HUB + '#h-' + it.id]); }
+    if (c) { rows.push(['KONCERT', 'gig', huDate(c.d) + ' · ' + [c.v, c.city].filter(Boolean).join(', '), block ? '#rrn-band' : HUB + '#koncertek']); }
+    if (!rows.length) { return; }
+    var w = document.createElement('div');
+    w.className = 'rrba-nw';
+    rows.forEach(function (r) {
+      var a = document.createElement('a'), tag = document.createElement('span'), tx = document.createElement('span');
+      a.className = 'rrba-nl rrba-n-' + r[1]; a.href = r[3]; a.setAttribute('data-rr-count-applied', '1');
+      tag.className = 'rrba-tag'; tag.textContent = r[0];
+      tx.className = 'rrba-nt'; tx.textContent = r[2];
+      a.appendChild(tag); a.appendChild(tx); w.appendChild(a);
+    });
+    box.insertBefore(w, box.querySelector('.rrba-f'));
   }
   /* /rockhirek: news.js draws the cards (again after each filter tap); each card of a followable band gets its button at the
      end of the text. The observer only reacts when the list is redrawn: no per-frame work. */
@@ -194,16 +250,24 @@
     if (window.MutationObserver) { new MutationObserver(fill).observe(app, { childList: true, subtree: true }); }
   }
   function start(data) {
-    window.__rrBaDone = true;  /* menu.js early header handover: the line is placed now, or never */
-    if (isNews) { if (data && data.n) { newsCards(data); } return; }
+    if (isNews) { window.__rrBaDone = true; if (data && data.n) { newsCards(data); } return; }
     var band = data && data.n && bandOf(data);
-    if (!band || document.querySelector('.rrba') || !target()) { return; }
+    if (!band || document.querySelector('.rrba') || !target()) { window.__rrBaDone = true; return; }
     css();
-    var box = make(band);
-    place(box);
-    /* menu.js may add its own line under the title a moment later: keep ours below it. Two checks, no observer. */
-    setTimeout(function () { place(box); }, 1500);
-    setTimeout(function () { place(box); }, 4000);
+    var box = make(band), placed = false;
+    function put(d) {
+      if (d) { newsLine(box, d); }
+      if (placed) { return; }   /* news that came late joins the box that is already there */
+      placed = true;
+      place(box);
+      window.__rrBaDone = true;  /* menu.js early header handover: the line is placed now */
+      /* menu.js (and on search pages search.js) may add its own parts a moment later: keep ours in place. No observer. */
+      setTimeout(function () { place(box); }, 1500);
+      setTimeout(function () { place(box); }, 4000);
+    }
+    if (!isBand && !isSearch) { put(null); return; }
+    getNews(band, put);
+    setTimeout(function () { put(null); }, 1200);   /* the button never waits longer for the news */
   }
 
   var x = new XMLHttpRequest();

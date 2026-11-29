@@ -7051,8 +7051,9 @@
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', start); } else { start(); }
 })();
 
-/* Band alerts (owner 2026-11-18): assets/alerts/alerts.js, on product pages, band pages and /rockhirek, when the browser
-   is idle. A button that opens an email field in place; no confirmation email since 2026-11-29 (BandAlerts.js). Never a popup. */
+/* Band alerts (owner 2026-11-18): assets/alerts/alerts.js, on product pages, band pages, /rockhirek and searches (it shows
+   itself only when the search is exactly a band name), when the browser is idle. A button that opens an email field in
+   place; no confirmation email since 2026-11-29 (BandAlerts.js). Never a popup. */
 (function () {
   if (window.__rrBaLoad) { return; }
   window.__rrBaLoad = true;
@@ -7063,7 +7064,8 @@
   }
   function go() {
     if (!document.body || !(/\bproduct-page-body\b/.test(document.body.className) || /^\/zenekarok\/[^\/]+\/?$/.test(location.pathname) ||
-        /^\/rockhirek\/?$/.test(location.pathname))) { return; }     /* 2026-11-29: follow buttons on the Rockhírek cards */
+        /^\/rockhirek\/?$/.test(location.pathname) ||    /* 2026-11-29: follow buttons on the Rockhírek cards */
+        (/\bsearch-list-body\b/.test(document.body.className) && /[?&]keyword=[^&]/.test(location.search)))) { return; }   /* and a search for a band */
     if (window.requestIdleCallback) { requestIdleCallback(add, { timeout: 3000 }); } else { setTimeout(add, 1500); }
   }
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', go); } else { go(); }
