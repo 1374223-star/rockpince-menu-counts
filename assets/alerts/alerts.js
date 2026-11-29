@@ -55,10 +55,11 @@
     s.textContent =
       '.rrba{display:block;margin:-2px 0 16px;max-width:440px;font-size:13px;line-height:1.45}' +
       '.rrba-band{margin:4px 0 18px}' +
-      /* 2026-11-29 (owner: "make it a bit bigger and more noticable as a button"): a full-width button with a red bell */
-      '.rrba .rrba-t{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;margin:0;padding:9px 14px;border:2px solid #e52421;border-radius:6px;' +
+      /* 2026-11-29 (owner: "make it a bit bigger and more noticable as a button"): a full-width button with a red bell;
+         a thin blue line, not a red frame (owner 2026-11-29: "dont want this red outline either") */
+      '.rrba .rrba-t{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;margin:0;padding:9px 14px;border:1px solid #3f84b0;border-radius:6px;' +
       'background:#0b3049;box-shadow:none;color:#fff;font:inherit;text-align:left;text-transform:none;letter-spacing:0;cursor:pointer;transition:background .15s}' +
-      '.rrba .rrba-t:hover,.rrba .rrba-t:focus-visible{background:#123f5e}' +
+      '.rrba .rrba-t:hover,.rrba .rrba-t:focus-visible{border-color:#9fd6f7;background:#123f5e}' +
       '.rrba .rrba-t svg{flex:none;width:34px;height:34px;padding:8px;border-radius:50%;background:#e52421;color:#fff;box-sizing:border-box}' +
       '.rrba .rrba-w{display:flex;flex-direction:column;min-width:0}' +
       '.rrba .rrba-l{color:#fff;font-size:15px;font-weight:700;line-height:1.25}' +
