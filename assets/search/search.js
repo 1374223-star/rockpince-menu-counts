@@ -314,7 +314,7 @@
     }
     /* 2026-11-29 audit: a size typed next to other words ("rammstein xl", "new rock 42") is dropped from the text match.
        It is NOT a size filter (owner: shirts are always available in every size). A band name with a number (Sum 41) keeps it. */
-    var SIZE_WORD = /^(xxs|xs|s|m|l|xl|xxl|xxxl|xxxxl|[2-6]xl|[2-6]x|meret|meretu|meretben|size)$/, SHOE_SIZE = /^(3[5-9]|4[0-8])([.,]5)?(-?(es|as|os|ds))?$/;
+    var SIZE_WORD = /^(xxs|xs|s|m|l|xl|xxl|xxxl|xxxxl|[2-7]xl|[2-7]x|meret|meretu|meretben|size)$/, SHOE_SIZE = /^(3[5-9]|4[0-8])([.,]5)?(-?(es|as|os|ds))?$/;
     function tokens(s) {
       var ts = norm(s).split(/[\s,;]+/).map(function (t) { return t.replace(/^[^a-z0-9]+|[^a-z0-9+#]+$/g, ''); }).filter(Boolean);
       var words = ts.filter(function (t) { return !SIZE_WORD.test(t) && !SHOE_SIZE.test(t); });
@@ -438,7 +438,7 @@
         if (music) { fam.band++; } else if (grp === 'Ruhák' && !screen) { fam.alt++; }
         for (k = D.vOff[i]; k < D.vOff[i + 1]; k++) { var v = D.vals[k], f = D.fOf[v]; vc[v]++; if (seen[f] !== i) { seen[f] = i; cov[f]++; } }
       }
-      var bandItems = 0, bandsN = 0, rank = [], colour = false;
+      var bandItems = 0, bandsN = 0, rank = [], colour = false, size = false;
       for (k = 1; k <= nB; k++) { bandItems += bc[k]; }
       for (k = 1; k <= nB; k++) { if (bc[k] >= Math.max(2, bandItems * 0.01)) { bandsN++; } }
       var wide = opts.adv ? 0.002 : 0.02, floor = n < 40 ? Math.max(3, n * 0.12) : Math.max(8, n * wide);
@@ -446,6 +446,13 @@
         var key = fc[0], sum = 0, top = 0, kinds = 0, sq = 0, v;
         for (v = 0; v < nV; v++) { if (D.fOf[v] === f && vc[v]) { sum += vc[v]; kinds++; if (vc[v] > top) { top = vc[v]; } sq += vc[v] * vc[v]; } }
         if (key === 'colour') { colour = kinds > 1 && cov[f] >= Math.max(3, n * 0.05); return; }      /* a lone colour on a few products helps nobody */
+        /* Méret (owner 2026-11-29): shown when sized products are a real part of the page and some size is missing from some of them */
+        if (key === 'size') {
+          var gap = false;
+          for (v = 0; v < nV; v++) { if (D.fOf[v] === f && vc[v] && vc[v] < cov[f] * 0.95) { gap = true; break; } }
+          size = kinds > 1 && gap && cov[f] >= Math.max(3, n * 0.2) && fam.boot + fam.alt >= n * 0.25;      /* boots, shoes, alternative clothes: band tees come in every size */
+          return;
+        }
         var altThin = ALT_ONLY[key] && fam.alt < Math.max(3, n * 0.25);      /* few alternative clothes here: offered only behind "További szűrők" */
         if (HIDE[key] || (altThin && fam.alt < 30)) { return; }
         if (cov[f] < floor) { return; }
@@ -462,7 +469,7 @@
         rank.push([f, altThin ? Math.min(value, 0.02) : value, !altThin && fit >= 0.12 && reach >= 0.12 ? 1 : 0]);
       });
       rank.sort(function (a, b) { return b[1] - a[1] || a[0] - b[0]; });
-      return { no: ++planNo, n: n, vc: vc, bc: bc, gc: gc, colour: colour, alt: n > 0 && fam.alt >= n * 0.5, rank: rank.map(function (r) { return [r[0], r[2]]; }) };
+      return { no: ++planNo, n: n, vc: vc, bc: bc, gc: gc, colour: colour, size: size, alt: n > 0 && fam.alt >= n * 0.5, rank: rank.map(function (r) { return [r[0], r[2]]; }) };
     }
     function score(i, ts, whole) {
       var t = ' ' + norm(title[i]) + ' ', s = 0, b = D.band[i], y = D.type[i];
@@ -757,7 +764,40 @@
   }
 
   /* ---------- talking to the worker ---------- */
+  /* 2026-11-29 (owner: size filter allowed now): a size typed into the search ("rammstein xl", "new rock 42") selects that
+     Méret value, so the list shows products orderable in it. If that leaves nothing, the size is let go again. */
+  var autoVals = [], autoFor = null, autoGiven = {};
+  var SIZE_ALIAS = { xxl: '2XL', xxxl: '3XL', xxxxl: '4XL', '2x': '2XL', '3x': '3XL', '4x': '4XL', '5x': '5XL' };
+  function sizeFacet() { if (!M) { return -1; } for (var i = 0; i < M.facets.length; i++) { if (M.facets[i][0] === 'size') { return i; } } return -1; }
+  function sizeVals(text) {
+    var fi = sizeFacet(), ts = plain(text).split(/[\s,;]+/).map(function (t) { return t.replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, ''); }).filter(Boolean);
+    if (fi < 0) { return []; }
+    var labels = [], words = 0;
+    ts.forEach(function (t, k) {
+      var u = SIZE_ALIAS[t] || t.toUpperCase(), shoe = /^(3[5-9]|4[0-8])(-?(es|as|os|ds))?$/.exec(t);
+      if (/^(XXS|XS|S|M|L|XL|[2-7]XL)$/.test(u)) { labels.push(u); return; }
+      if (shoe) {
+        var pair = k ? ts[k - 1] + ' ' + shoe[1] : '';      /* "sum 41" is a band, not a shoe size */
+        if (!(pair && M.bands.some(function (b) { return plain(b).indexOf(pair) >= 0; }))) { labels.push(shoe[1]); return; }
+      }
+      if (!/^(meret|meretu|meretben|size)$/.test(t)) { words++; }
+    });
+    if (!words) { return []; }
+    return M.values.map(function (v, i) { return v[0] === fi && labels.indexOf(v[1]) >= 0 ? i : -1; }).filter(function (i) { return i >= 0; });
+  }
+  function applyAuto() {
+    if (!SEARCH_PAGE || !M) { return; }
+    var key = plain(S.text).replace(/\s+/g, ' ').trim();
+    if (key === autoFor) { return; }
+    autoFor = key;
+    autoVals.forEach(function (v) { var i = S.vals.indexOf(v); if (i >= 0) { S.vals.splice(i, 1); } });
+    autoVals = autoGiven[key] ? [] : sizeVals(S.text).filter(function (v) { return S.vals.indexOf(v) < 0; });
+    autoVals.forEach(function (v) { S.vals.push(v); });
+  }
+  function autoOn() { return autoVals.filter(function (v) { return S.vals.indexOf(v) >= 0; }); }
+  function userFilters() { return filterCount() - autoOn().length; }
   function ask(add) {
+    if (!add) { applyAuto(); }
     busy = true;
     var size = !CAT_PAGE || wantEng ? (add ? PAGE : Math.max(PAGE, restore ? restore.shown : 0)) : 0;
     window.__rrsxAsk = performance.now();
@@ -781,6 +821,7 @@
         if (filterCount() > 0) { wantEng = true; } else { setEngaged(false); }
         if (was && !engaged) { S.sort = 'new'; $.sort.value = 'new'; var head = document.querySelector('.column-right>.page-head'); if (head && head.getBoundingClientRect().top < 0) { head.scrollIntoView(); } }
       }
+      applyAuto();
       history.replaceState(null, '', url());
       ask(false);
     }, wait || 0);
@@ -917,20 +958,21 @@
     });
   }
   function buildSections() {
-    var order = facetOrder(), colour = order.filter(function (fi) { return M.facets[fi][0] === 'colour'; });
-    function facetSec(fi) { var f = M.facets[fi]; return sec('f' + fi, f[1], f[0] === 'colour' ? '<div class="rrsx-cols" data-l></div>' : findBox('f' + fi, f[1] + ' keresése') + '<div data-l></div>', f[0] === 'colour'); }
+    var order = facetOrder(), colour = order.filter(function (fi) { return M.facets[fi][0] === 'colour'; }), sizeF = order.filter(function (fi) { return M.facets[fi][0] === 'size'; });
+    function facetSec(fi) { var f = M.facets[fi]; return sec('f' + fi, f[1], f[0] === 'colour' ? '<div class="rrsx-cols" data-l></div>' : f[0] === 'size' ? '<div class="rrsx-chips" data-l></div>' : findBox('f' + fi, f[1] + ' keresése') + '<div data-l></div>', f[0] === 'colour' || f[0] === 'size'); }
     var h = '<div class="rrsx-tog" data-sec="tog">' +
       '<button type="button" class="rrsx-sw" data-tg="sale" aria-pressed="false"><span>Csak akciós</span><b></b><i aria-hidden="true"></i></button>' +
       '<button type="button" class="rrsx-sw" data-tg="fresh" aria-pressed="false" hidden><span>Új termékek</span><b></b><i aria-hidden="true"></i></button></div>';
     var price = sec('price', 'Ár', '<div class="rrsx-hist" data-p="hist" aria-hidden="true">' + new Array(BUCKETS + 1).join('<u></u>') + '</div><div class="rrsx-range"><input data-p="r1" type="range" min="0" max="1000" value="0" aria-label="Legalacsonyabb ár"><input data-p="r2" type="range" min="0" max="1000" value="1000" aria-label="Legmagasabb ár"></div>' +
       '<div class="rrsx-pr"><input data-p="p1" type="number" inputmode="numeric" min="0" aria-label="Ár ettől (Ft)"><span>és</span><input data-p="p2" type="number" inputmode="numeric" min="0" aria-label="Ár eddig (Ft)"><span>Ft</span></div>', true);
     h = price + h;      /* owner 2026-11-19: price is the first group */
+    sizeF.forEach(function (fi) { h += facetSec(fi); });      /* Méret right after Ár (2026-11-29) */
     colour.forEach(function (fi) { h += facetSec(fi); });
     h += sec('types', 'Termék típusa', findBox('types', 'Típus keresése') + '<div data-l></div>', true);
     h += sec('gen', 'Kinek', '<div class="rrsx-chips" data-l></div>', true);
     var rest = '';
     bandGroups().forEach(function (g) { rest += sec(g.key, g.label, findBox(g.key, g.label + ' keresése') + '<div data-l></div>', false); });
-    order.forEach(function (fi) { if (colour.indexOf(fi) < 0) { rest += facetSec(fi); } });
+    order.forEach(function (fi) { if (colour.indexOf(fi) < 0 && sizeF.indexOf(fi) < 0) { rest += facetSec(fi); } });
     h += '<div data-s="main"></div><button type="button" class="rrsx-xbtn" data-s="xbtn" aria-expanded="false" aria-controls="rrsx-xtra" hidden><span>További szűrők</span><em class="rrsx-fn" style="font-style:normal"></em></button>' +
       '<div id="rrsx-xtra" data-s="xtra" hidden></div><div data-s="spare" hidden>' + rest + '</div>';
     $.body.innerHTML = h;
@@ -939,6 +981,7 @@
     secs = {};
     $.body.querySelectorAll('[data-sec]').forEach(function (e) { secs[e.getAttribute('data-sec')] = { el: e, list: e.querySelector('[data-l]'), find: e.querySelector('[data-find]'), q: '', all: false, dirty: true }; });
     colour.forEach(function (fi) { secs['f' + fi].colour = true; });
+    sizeF.forEach(function (fi) { secs['f' + fi].size = true; });
     $.body.querySelectorAll('[data-p]').forEach(function (e) { $[e.getAttribute('data-p')] = e; });
     $.bars = [].slice.call($.hist.children);
     $.sw = {}; $.body.querySelectorAll('[data-tg]').forEach(function (e) { $.sw[e.getAttribute('data-tg')] = e; });
@@ -950,7 +993,7 @@
   function setXtra(on) { $.xtra.hidden = !on; $.xbtn.setAttribute('aria-expanded', String(on)); }
   function promote(s) { s.allowed = true; if (s.el.parentNode !== $.main) { $.main.appendChild(s.el); } s.el.open = true; }
   function promoteActive() {    /* a shared link can name a group this page would not offer by itself: it is always shown */
-    M.facets.forEach(function (f, fi) { var s = secs['f' + fi]; if (f[0] !== 'colour' && picked(fi)) { promote(s); } });
+    M.facets.forEach(function (f, fi) { var s = secs['f' + fi]; if (f[0] !== 'colour' && f[0] !== 'size' && picked(fi)) { promote(s); } });
     bandGroups().forEach(function (g) { if (bandPicked(g)) { promote(secs[g.key]); } });
   }
   function applyPlan(p) {
@@ -975,6 +1018,7 @@
       if (k[0] !== 'k' && !/^f\d/.test(k)) { return; }
       var s = secs[k];
       if (s.colour) { s.allowed = p.colour; s.order = null; s.nextOrder = 0; s.on = false; return; }
+      if (s.size) { s.allowed = !!p.size; s.on = false; s.kept = {}; return; }
       s.allowed = false; s.on = false; s.order = null; s.nextOrder = 0; s.all = false; s.el.hidden = true; s.el.open = false; s.dirty = true; $.spare.appendChild(s.el);
     });
     var phone = MOBILE.matches, opens = groups.length ? (phone ? 0 : 1) : (phone ? 1 : 2);
@@ -1051,6 +1095,16 @@
     setSec(s, !!s.allowed || count > 0, count);
     if (s.el.hidden || !s.el.open) { s.dirty = true; return; }
     s.dirty = false;
+    if (s.size) {
+      s.kept = s.kept || {};
+      setHtml(s.list, byFacet[fi].map(function (i) {
+        var c = m.cV[i], on = S.vals.indexOf(i) >= 0, base = P ? P.vc[i] : c;
+        if (c || base) { s.kept[i] = 1; }
+        return c || on || s.kept[i] ? '<button type="button" class="rrsx-chip' + (on ? ' on' : '') + '" data-k="v" data-v="' + i + '" aria-pressed="' + on + '"' + (c || on ? '' : ' disabled') + '>' + esc(M.values[i][1]) +
+          '<small style="display:inline-block;min-width:' + n(Math.max(base || 0, c)).length + 'ch">' + n(c) + '</small></button>' : '';
+      }).join(''));
+      return;
+    }
     var rows = [], album = f[0] === 'album';
     byFacet[fi].forEach(function (i) {
       var c = m.cV[i], on = S.vals.indexOf(i) >= 0, label = M.values[i][1], key = 'v' + i, base = P ? P.vc[i] : c;
@@ -1086,7 +1140,7 @@
   function chips() {
     var a = [];
     S.types.forEach(function (i) { a.push(['t', i, M.types[i][0]]); }); S.bands.forEach(function (i) { a.push(['b', i, M.bands[i]]); });
-    S.genders.forEach(function (i) { a.push(['g', i, M.genders[i]]); }); S.vals.forEach(function (i) { a.push(['v', i, M.values[i][1]]); });
+    S.genders.forEach(function (i) { a.push(['g', i, M.genders[i]]); }); S.vals.forEach(function (i) { a.push(['v', i, (M.facets[M.values[i][0]][0] === 'size' ? 'Méret: ' : '') + M.values[i][1]]); });
     if (S.min || S.max) { a.push(['p', 0, (S.min ? ft(S.min) + ' felett' : '') + (S.min && S.max ? ', ' : '') + (S.max ? ft(S.max) + ' alatt' : '')]); }
     if (S.sale) { a.push(['s', 0, 'Akciós']); } if (S.fresh) { a.push(['n', 0, 'Új termék']); }
     return a;
@@ -1216,9 +1270,10 @@
     clearTimeout(gaTimer);
     var send = function () {
       var t = gaTerm(text);
-      if (!t || gaDone[t] || S.text !== text || (!src && filterCount())) { return; }
+      if (!t || gaDone[t] || S.text !== text || (!src && userFilters())) { return; }
       gaDone[t] = 1;
-      var p = { search_term: t, rr_src: src || 'rrsx' };
+      var p = { search_term: t, rr_src: src || 'rrsx' }, sz = src ? [] : autoOn();
+      if (sz.length) { p.rr_size = sz.map(function (v) { return M.values[v][1]; }).join(','); }
       if (hits !== null) { p.rr_hits = hits; }
       try {
         if (window.gtag) {
@@ -1232,9 +1287,12 @@
   function result(m) {
     /* 2026-11-20: our copy of the catalogue can miss a product the shop finds (item codes, new products).
        If the very first answer for a typed search is empty but the shop listed products, the shop's own list stays. */
+    if (SEARCH_PAGE && !m.add && !m.total && autoOn().length) {     /* nothing in that size: the typed size is let go, the words still count */
+      autoGiven[autoFor] = 1; autoOn().forEach(function (v) { S.vals.splice(S.vals.indexOf(v), 1); }); autoVals = []; autoFor = null; change(); return;
+    }
     if (SEARCH_PAGE && !PREVIEW && !revealed && !m.add && !m.wait && !m.total && S.text && !filterCount() && shopFound()) { giveUp('shop has results'); return; }
     last = m; total = m.total; busy = false;
-    if (SEARCH_PAGE && !PREVIEW && !m.add && S.text && !filterCount()) { gaSearch(S.text, m.total, ''); }
+    if (SEARCH_PAGE && !PREVIEW && !m.add && S.text && !userFilters()) { gaSearch(S.text, m.total, ''); }
     $.n.textContent = n(total) + ' találat'; $.see.textContent = n(total) + ' találat mutatása';
     if ($.sc) { $.sc.textContent = n(total) + ' termék'; }
     var fx = m.fixed ? Object.keys(m.fixed).map(function (k) { return m.fixed[k]; }) : null;
