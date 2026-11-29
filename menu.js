@@ -1546,6 +1546,12 @@
     var nav = document.querySelector('.rr-bottomnav');
     var navH = nav && nav.offsetHeight ? nav.offsetHeight : 0;  /* phone bottom bar, when it is showing */
     var px = (shown ? bar.offsetHeight + 8 : 0) + navH;
+    /* 2026-11-29: the phone sticky bars (Kosárba on product pages, Tovább a pénztárba in the basket) also sit at the
+       bottom when shown; keep the badge above the highest of them so it does not cover their picture and price */
+    [].forEach.call(document.querySelectorAll('.rr-sticky.show, .rr-cobar.show'), function (s) {
+      var t = s.getBoundingClientRect().top;
+      if (s.offsetHeight && t > 0 && t < window.innerHeight) { px = Math.max(px, Math.round(window.innerHeight - t + 8)); }
+    });
     shown = px > 0;
     var lift = shown ? px + 'px' : '';
     if (badge.getAttribute('data-rr-lift') === lift) { return; }
@@ -1553,9 +1559,26 @@
     badge.style.setProperty('transform', shown ? 'translateY(-' + lift + ')' : '');
     badge.style.setProperty('transition', 'transform .2s');
   }
-  setInterval(adjust, 2000);
-  document.addEventListener('click', function () { setTimeout(adjust, 350); }, true);
-  window.addEventListener('resize', adjust);
+  /* 2026-11-29 (round 4 audit): on phones the cookie box (fixed, z-index 1030, ~130 px) hid the sticky Kosárba bar
+     (.rr-sticky, bottom 0) and the basket's sticky "Tovább a pénztárba" bar (.rr-cobar, bottom 60 px) until the visitor
+     answered it. While the box shows, both sit just above it; afterwards they go back to their own places. Only
+     writes when the value changes (no repaint loop). */
+  function liftBars() {
+    var bar = document.querySelector('.nanobar-cookie-box');
+    var shown = bar && bar.offsetHeight > 0 && getComputedStyle(bar).display !== 'none' && getComputedStyle(bar).visibility !== 'hidden';
+    [['.rr-sticky', 0], ['.rr-cobar', 60]].forEach(function (b) {
+      var e = document.querySelector(b[0]);
+      if (!e) { return; }
+      var want = shown ? Math.max(b[1], bar.offsetHeight) + 'px' : '';
+      if (e.getAttribute('data-rr-lift') === want) { return; }
+      e.setAttribute('data-rr-lift', want);
+      e.style.bottom = want;
+    });
+  }
+  function tick() { liftBars(); adjust(); }   /* bars first, then the badge measures where they ended up */
+  setInterval(tick, 2000);
+  document.addEventListener('click', function () { setTimeout(tick, 350); }, true);
+  window.addEventListener('resize', tick);
 })();
 
 /* Trust row under Kosárba (2026-11-04): three short, true reassurances in the product page buy box. */
