@@ -628,11 +628,13 @@
     '@media(min-width:992px){html:has(.rrsx-side) #fb_header_box{transform:translateX(calc(100vw - 275px))}html:has(.rrsx-side) #fb_content_box{transform:translateX(calc(100vw - 375px))}}',   /* the consumer badge moves to the other corner, off the filter */
     '.rrsx-side{background:var(--panel);border:1px solid var(--line);border-radius:8px;scrollbar-width:thin;overflow:auto;overscroll-behavior:contain}',
     '.rrsx-wrap .rrsx-side{position:sticky;top:calc(var(--rrsx-top,0px) + 12px);max-height:calc(100vh - var(--rrsx-top,0px) - 24px)}',
-    '#rrsx-dock{position:sticky;top:calc(var(--rrsx-top,0px) - 8px);margin:0 10px;height:0;z-index:6}#rrsx-dock .rrsx-side{margin-top:20px}html.rrsx-dockon .column-left>:not(#rrsx-dock){visibility:hidden!important}',
+    '#rrsx-dock{position:sticky;top:calc(var(--rrsx-top,0px) - 8px);margin:0 10px;z-index:6}#rrsx-dock .rrsx-side{margin-top:20px}html.rrsx-dockon .column-left>:not(#rrsx-dock){display:none!important}',   /* 2026-11-29: real height, so the panel stops where its column ends */
     '#rrsx-dock .rrsx-side{max-height:calc(100vh - var(--rrsx-top,0px) - 24px)}',
     '.rrsx-sw span{white-space:nowrap}.rrsx-row[disabled],.rrsx-col[disabled],.rrsx-chip[disabled],.rrsx-sw[disabled]{opacity:.38;cursor:default}.rrsx-row[disabled]:hover,.rrsx-col[disabled]:hover{background:none}',
     '.rrsx-side-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:14px 15px 12px;border-bottom:1px solid var(--line)}',
     '.rrsx-side-h h2{margin:0;font-size:17px;line-height:1.2;font-weight:800;color:#fff;text-transform:uppercase;white-space:nowrap}.rrsx-sc{font-size:12px;color:var(--mut);white-space:nowrap}',
+    '.rrsx-side-h .rrsx-sc{min-width:0;overflow:hidden;text-overflow:ellipsis}#rrsx-dock .rrsx-side-h{flex-wrap:wrap;row-gap:3px}#rrsx-dock .rrsx-side-h .rrsx-sc{order:3;flex-basis:100%}.rrsx-fold{flex:none;margin:-6px -4px -6px auto;padding:4px 9px;border:1px solid var(--line);border-radius:14px;background:none;color:var(--mut);font-size:12px;font-weight:700;line-height:1.2;cursor:pointer;white-space:nowrap}.rrsx-fold:hover,.rrsx-fold:focus-visible{color:#fff;border-color:#9fd6f7}',
+    '.rrsx-side.rrsx-folded>:not(.rrsx-side-h){display:none!important}.rrsx-side.rrsx-folded .rrsx-side-h{border-bottom:0}',
     '.rrsx-close{display:none;width:44px;height:44px;margin:-8px -8px -8px 0;background:none;border:0;font-size:28px!important;line-height:1;cursor:pointer}',
     '.rrsx-wait{padding:26px 15px;color:var(--mut);text-align:center}',
     '.rrsx-f{border-bottom:1px solid var(--line)}.rrsx-f:last-child{border-bottom:0}.rrsx-f[hidden]{display:none}',
@@ -703,7 +705,7 @@
     '.rrsx-side{display:none;position:fixed;left:0;right:0;bottom:0;top:auto;z-index:2147483000;max-height:88vh;max-height:88dvh;border:0;border-radius:14px 14px 0 0;padding-bottom:74px}',
     'html.rrsx-sheet .rrsx-side{display:block}html.rrsx-sheet,html.rrsx-sheet body{overflow:hidden!important}',
     '.rrsx-shade{position:fixed;left:0;right:0;top:0;bottom:0;z-index:2147482999;background:rgba(0,8,16,.62)}html.rrsx-sheet .rrsx-shade{display:block}',
-    '.rrsx-side-h{position:sticky;top:0;z-index:2;align-items:center;background:var(--panel)}.rrsx-close{display:block}.rrsx-sc{flex:1}.rrsx-row{min-height:42px}.rrsx-col{min-height:42px}',
+    '.rrsx-side-h{position:sticky;top:0;z-index:2;align-items:center;background:var(--panel)}.rrsx-close{display:block}.rrsx-fold{display:none}.rrsx-sc{flex:1}.rrsx-row{min-height:42px}.rrsx-col{min-height:42px}',
     '.rrsx-foot{position:fixed;left:0;right:0;bottom:0;z-index:2147483001;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line)}',
     'html.rrsx-sheet .rrsx-foot{display:block}html.rrsx-sheet .rr-bottomnav,html.rrsx-sheet #fb_header_box,html.rrsx-sheet #fb_content_box{display:none!important}.rrsx-foot button{width:100%;height:50px;background:var(--red);border:0;border-radius:6px;font-size:16px!important;font-weight:700;color:#fff!important;cursor:pointer}',
     '#rrsx-pill{display:flex;align-items:center;gap:8px;position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:1019;height:46px;padding:0 20px;background:#e52421;border:0;border-radius:23px;box-shadow:0 3px 12px rgba(0,0,0,.45);font:700 15px Poppins,Arial,sans-serif;color:#fff}}'
@@ -1381,7 +1383,7 @@
   function makeSide() {
     side = document.createElement('aside');
     side.className = 'rrsx-side rrsx-ui'; side.setAttribute('aria-labelledby', 'rrsx-st');
-    side.innerHTML = '<div class="rrsx-side-h"><h2 id="rrsx-st">' + 'Szűrők' + '</h2><span class="rrsx-sc" data-s="sc"></span><button type="button" class="rrsx-close" aria-label="Szűrők bezárása">&times;</button></div>' +
+    side.innerHTML = '<div class="rrsx-side-h"><h2 id="rrsx-st">' + 'Szűrők' + '</h2><span class="rrsx-sc" data-s="sc"></span><button type="button" class="rrsx-fold" aria-expanded="true">Becsuk</button><button type="button" class="rrsx-close" aria-label="Szűrők bezárása">&times;</button></div>' +
       '<div data-s="body"><div class="rrsx-wait">Szűrők betöltése...</div></div><div class="rrsx-foot"><button type="button" data-s="see">Találatok mutatása</button></div>';
     $.sc = side.querySelector('[data-s=sc]'); $.body = side.querySelector('[data-s=body]'); $.see = side.querySelector('[data-s=see]');
     shade = document.createElement('div'); shade.className = 'rrsx-shade'; document.body.appendChild(shade);
@@ -1394,8 +1396,21 @@
     if (target && side.parentNode !== target) { if (target === root.querySelector('.rrsx-wrap')) { target.insertBefore(side, target.firstChild); } else { target.appendChild(side); } }
     if (!MOBILE.matches) { sheet(false); }
     document.documentElement.classList.toggle('rrsx-dockon', !!CAT_PAGE && !MOBILE.matches && side.parentNode === dock);
+    fold(!MOBILE.matches && savedFold(), false);
     fitSide();
   }
+  /* owner 2026-11-29: "there should be a button for the szürök to collapse": the panel folds to its title bar; the choice is
+     remembered in this browser. Phones keep the full sheet. */
+  function fold(on, save) {
+    if (!side) { return; }
+    if (MOBILE.matches) { on = false; }
+    side.classList.toggle('rrsx-folded', !!on);
+    var f = side.querySelector('.rrsx-fold');
+    if (f) { f.textContent = on ? 'Kinyit' : 'Becsuk'; f.setAttribute('aria-expanded', on ? 'false' : 'true'); }
+    if (save) { try { localStorage.setItem('rrsx-fold', on ? '1' : '0'); } catch (e) {} }
+    queueFit();
+  }
+  function savedFold() { try { return localStorage.getItem('rrsx-fold') === '1'; } catch (e) { return false; } }
   function cover() {}
   function fitSide() {     /* the panel always ends inside the screen; it scrolls inside itself */
     fitting = false;
@@ -1469,6 +1484,7 @@
     if (b === $.open) { sheet(true, b); return; }
     if (b === $.xbtn) { setXtra($.xtra.hidden); return; }
     if (b === $.see || b.classList.contains('rrsx-close')) { sheet(false); return; }
+    if (b.classList.contains('rrsx-fold')) { fold(!side.classList.contains('rrsx-folded'), true); return; }
     if (b === $.load) { if (!busy) { ask(true); } return; }
     if (!M) { return; }
     if (k === 't') { toggle(S.types, v); } else if (k === 'b') { toggle(S.bands, v); } else if (k === 'g') { toggle(S.genders, v); } else if (k === 'v') { toggle(S.vals, v); }
