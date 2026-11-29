@@ -69,6 +69,15 @@
       'a.rrn-card:hover,a.rrn-card:focus-visible{border-color:#9fd6f7}' +
       '.rrn-top{display:flex;align-items:center;gap:10px}' +
       '.rrn-pic{flex:none;width:52px;height:52px;border-radius:6px;background:#fff center/contain no-repeat}' +
+      '.rrn-art{display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.14);background:linear-gradient(145deg,#1d5f8c,#0d3654)}' +
+      '.rrn-art svg{width:56%;height:56%}' +
+      '.rrn-art-gig,.rrn-art-tour{background:linear-gradient(145deg,#f0443f,#a3120f)}' +
+      '.rrn-art-cancel{background:linear-gradient(145deg,#6b2a2a,#3a1616)}' +
+      '.rrn-art-album,.rrn-art-single{background:linear-gradient(145deg,#2b2f36,#0d0f12)}' +
+      '.rrn-art-album svg,.rrn-art-single svg{stroke:#e52421}' +
+      '.rrn-art-lineup,.rrn-art-reunion{background:linear-gradient(145deg,#c78a1a,#7a4f05)}' +
+      '.rrn-art-split{background:linear-gradient(145deg,#4a5560,#262c33)}' +
+      '.rrn-art-death{background:#000}' +
       '.rrn-who{min-width:0}' +
       '.rrn-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0!important;font-size:12px;line-height:1.4;color:#8fb3c9}' +
       '.rrn-tag{display:inline-block;padding:2px 7px;border-radius:4px;background:#123f5c;color:#9fd6f7;font-size:11px;font-weight:700;letter-spacing:.04em;line-height:1.4;text-transform:uppercase}' +
@@ -106,12 +115,39 @@
     document.head.appendChild(s);
   }
 
+  /* 2026-11-29 owner: no product photos on news (they were tiny tees, unrelated to the story). Each card gets a
+     drawn icon for its kind of news instead; deaths get a plain black square. */
+  var ICON = {
+    gig: '<rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
+    tour: '<path d="M3 8.5V6h18v2.5a2.5 2.5 0 0 0 0 5V16H3v-2.5a2.5 2.5 0 0 0 0-5z"/><path d="M14.5 6v10" stroke-dasharray="1.6 1.6"/>',
+    cancel: '<path d="M3 8.5V6h18v2.5a2.5 2.5 0 0 0 0 5V16H3v-2.5a2.5 2.5 0 0 0 0-5z"/><path d="M9.5 8.5l5 5M14.5 8.5l-5 5"/>',
+    album: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.6"/><path d="M12 5.5a6.5 6.5 0 0 1 6.5 6.5"/>',
+    single: '<path d="M9 18V5.5l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/>',
+    lineup: '<circle cx="8.5" cy="8" r="3"/><path d="M3 19.5c.6-3.3 2.8-5 5.5-5s4.9 1.7 5.5 5"/><circle cx="16.5" cy="9" r="2.5"/><path d="M15.5 14.2c2.6-.3 4.8 1.2 5.5 4.3"/>',
+    reunion: '<path d="M4.5 10a7.5 7.5 0 0 1 13.3-3.6L20 9M20 4.5V9h-4.5"/><path d="M19.5 14a7.5 7.5 0 0 1-13.3 3.6L4 15M4 19.5V15h4.5"/>',
+    split: '<circle cx="12" cy="12" r="9"/><path d="M9.8 8.5v7M14.2 8.5v7"/>',
+    other: '<path d="M4 10v4h3l7 4.5v-13L7 10z"/><path d="M17.5 9a4 4 0 0 1 0 6M19.8 6.5a7.5 7.5 0 0 1 0 11"/>'
+  };
+  function art(y) {
+    if (y === 'death') {   /* owner 2026-11-29: a plain black square */
+      var d = el('span', 'rrn-pic rrn-art rrn-art-death');
+      d.setAttribute('aria-hidden', 'true');
+      return d;
+    }
+    var s = el('span', 'rrn-pic rrn-art rrn-art-' + (ICON[y] ? y : 'other'));
+    s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" ' +
+      'stroke-linejoin="round">' + (ICON[y] || ICON.other) + '</svg>';
+    return s;
+  }
+
   /* one news card; long = with the text (the /rockhirek list) */
   function card(it, long) {
     var a = el(long ? 'div' : 'a', 'rrn-card rrn-' + it.y);
     if (long) { a.id = 'h-' + it.id; } else { a.href = HUB + '#h-' + it.id; }
     var top = el('div', 'rrn-top'), who = el('div', 'rrn-who');
-    if (it.i) { var p = el('span', 'rrn-pic'); p.style.backgroundImage = 'url("' + it.i + '")'; top.appendChild(p); }
+    var pic = art(it.y);
+    if (pic) { top.appendChild(pic); }
     var meta = el('p', 'rrn-meta');
     meta.appendChild(el('span', 'rrn-tag', it.l));
     meta.appendChild(el('span', '', huDate(it.t)));
@@ -136,7 +172,7 @@
     });
     bodyBox.appendChild(links);
     a.appendChild(bodyBox);
-    if (it.i) { a.appendChild(top.firstChild); }
+    if (pic) { a.appendChild(pic); }
     return a;
   }
   function gigCard(c) {
