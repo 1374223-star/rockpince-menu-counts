@@ -35,7 +35,7 @@
     var FACET_BASE = 7;     /* groups: 0 type, 1 band, 2 who, 3 price, 4 sale, 5 stock, 6 new, then one per facet */
     var D = null, N = 0, built = '', builtDay = 0, opts = null, split = false, base = '';
     var title, slug, img, hay = null, squash = null, vocab = null, shardDone = {}, shardWait = {}, allText = null, active = 0, waiting = [];
-    var scope = null, scopeN = 0, baseKey = null, baseList = null, baseLo = 0, baseHi = 0, lastFixed = null, lastTs = [];
+    var scope = null, scopeN = 0, baseKey = null, baseList = null, baseLo = 0, baseHi = 0, lastFixed = null, lastTs = [], baseTier = null, baseRanked = null;
     var orders = {}, pass = null, latest = 0, cacheStore = null, plan = null, planNo = 0, files = null, wordList = null, wordMask = null, wordWait = null, known = {}, hayParts = null, coreText = null;
     /* owner 2026-11-19: these groups are never offered; their words still count in a text search */
     var HIDE = { origin: 1, neckline: 1, print: 1, length: 1, series: 1, maker: 1, metal: 1, stone: 1, design: 1 };
@@ -288,6 +288,7 @@
       var parts = t.split(/[^a-z0-9]+/).filter(Boolean), m = all;
       if (!parts.length) { return all; }
       parts.forEach(function (p) { m &= pieceMask(p, all); });
+      SYN.forEach(function (g) { if (g.indexOf(t) >= 0) { g.forEach(function (w) { if (w !== t) { m |= pieceMask(w, all); } }); } });     /* korzett finds corset */
       return m;
     }
     function textShards(text) {      /* null: every file is needed (a word no title or tag has, so the typo fixer must see everything) */
@@ -311,8 +312,50 @@
         return Object.keys(need).map(Number);
       });
     }
-    function tokens(s) { return norm(s).split(/[\s,;]+/).map(function (t) { return t.replace(/^[^a-z0-9]+|[^a-z0-9+#]+$/g, ''); }).filter(Boolean); }
-    function test(h, t) { return t.length < 3 ? h.indexOf(' ' + t) >= 0 : h.indexOf(t) >= 0; }
+    /* 2026-11-29 audit: a size typed next to other words ("rammstein xl", "new rock 42") is dropped from the text match.
+       It is NOT a size filter (owner: shirts are always available in every size). A band name with a number (Sum 41) keeps it. */
+    var SIZE_WORD = /^(xxs|xs|s|m|l|xl|xxl|xxxl|xxxxl|[2-6]xl|[2-6]x|meret|meretu|meretben|size)$/, SHOE_SIZE = /^(3[5-9]|4[0-8])([.,]5)?(-?(es|as|os|ds))?$/;
+    function tokens(s) {
+      var ts = norm(s).split(/[\s,;]+/).map(function (t) { return t.replace(/^[^a-z0-9]+|[^a-z0-9+#]+$/g, ''); }).filter(Boolean);
+      var words = ts.filter(function (t) { return !SIZE_WORD.test(t) && !SHOE_SIZE.test(t); });
+      if (!words.length || words.length === ts.length) { return ts; }
+      return ts.filter(function (t, k) {
+        if (SIZE_WORD.test(t)) { return false; }
+        if (!SHOE_SIZE.test(t)) { return true; }
+        var pair = k ? ts[k - 1] + ' ' + t : '';      /* "sum 41": the band name keeps its number */
+        return !!pair && D.bands.some(function (b) { return norm(b).indexOf(pair) >= 0; });
+      });
+    }
+    /* one word group, any of them finds the others: typed word as usual, the other names only as whole words */
+    var SYN = [['fuzo', 'korzett', 'korzet', 'corset', 'corsett', 'korsett', 'corsage'], ['cipofuzo', 'bakancsfuzo'], ['felso', 'top']], synCache = {};
+    function reEsc(s) { return s.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&'); }
+    function wholeRe(t) { return new RegExp('(^|[^a-z0-9])' + reEsc(t) + '(k|ok|ek|ak|t|ot|et|at)?(?=[^a-z0-9]|$)'); }
+    function alts(t) {
+      if (synCache[t]) { return synCache[t]; }
+      var out = [];
+      SYN.forEach(function (g) { if (g.indexOf(t) >= 0) { g.forEach(function (w) { if (w !== t) { out.push(wholeRe(w)); } }); } });
+      return (synCache[t] = out);
+    }
+    function test(h, t) {
+      if (t.length < 3 ? h.indexOf(' ' + t) >= 0 : h.indexOf(t) >= 0) { return true; }
+      var a = alts(t);
+      for (var k = 0; k < a.length; k++) { if (a[k].test(h)) { return true; } }
+      return false;
+    }
+    /* how well a product matched, for the default "legújabb" order of a text search: 0 every word as a whole word (or its
+       synonym, type, band), 1 some word only inside a longer word ("cipőfűző", "fűzős" for "fűző"), 2 shoe accessories when the
+       search is not about them ("new rock": boots before cipődísz). Newest first inside each step. */
+    var ACC_Q = /disz|talp|kellek|lace|strap|apol|betet|cipofuzo|bakancsfuzo|(cipo|bakancs|csizma)\S* fuzo|fuzo \S*(cipo|bakancs|csizma)/;
+    function tierOf(i, strong, accType, accOk) {
+      if (!accOk && D.type[i] === accType) { return 2; }
+      var h = hay[i];
+      for (var k = 0; k < strong.length; k++) {
+        var ok = strong[k].re.test(h);
+        for (var a = 0; !ok && a < strong[k].alt.length; a++) { ok = strong[k].alt[a].test(h); }
+        if (!ok) { return 1; }
+      }
+      return 0;
+    }
     function buildVocab() {
       vocab = new Map();
       for (var i = 0; i < N; i++) { hay[i].split(/[^a-z0-9]+/).forEach(function (w) { if (w.length > 2) { vocab.set(w, (vocab.get(w) || 0) + 1); } }); }
@@ -368,6 +411,15 @@
         if (ok) { out[n++] = i; var p = D.now[i]; if (p < lo) { lo = p; } if (p > hi) { hi = p; } }
       }
       baseKey = text; baseList = out.subarray(0, n); baseLo = n ? lo : 0; baseHi = hi; lastFixed = fixed; lastTs = ts; plan = null;
+      baseTier = null; baseRanked = baseList;
+      if (ts.length && n) {
+        var strong = ts.map(function (t) { return joined[t] ? { re: /(?:)/, alt: [] } : { re: wholeRe(t), alt: alts(t) }; });
+        var accType = D.types.findIndex(function (t) { return t[0] === 'Cipőkellék'; }), accOk = ACC_Q.test(ts.join(' '));
+        var tiers = [[], [], []];
+        baseTier = new Uint8Array(N);
+        for (k = 0; k < n; k++) { i = baseList[k]; var tr = tierOf(i, strong, accType, accOk); baseTier[i] = tr; tiers[tr].push(i); }
+        if (tiers[0].length < n) { baseRanked = Int32Array.from(tiers[0].concat(tiers[1], tiers[2])); }
+      }
       return baseList;
     }
     /* decided once for a page's or search's base results, from what is in stock there; clicks never change it */
@@ -418,6 +470,7 @@
       if (t.indexOf(' ' + whole + ' ') === 1) { s += 30; } else if (t.indexOf(' ' + whole + ' ') > 0) { s += 16; }
       ts.forEach(function (w) { if (t.indexOf(' ' + w + ' ') >= 0) { s += 8; } else if (t.indexOf(' ' + w) >= 0) { s += 4; } });
       if (y >= 0 && norm(D.types[y][0]).indexOf(whole) === 0) { s += 12; }
+      if (baseTier) { s += baseTier[i] === 0 ? 20 : baseTier[i] === 2 ? -40 : 0; }
       return s + (D.stock[i] ? 3 : 0);
     }
     function order(kind) {
@@ -510,7 +563,7 @@
       }
       var sort = q.sort, chosen;
       if (sort === 'rel' && lastTs.length) { chosen = relevance(list, q); }
-      else { chosen = picks(sort === 'new' || sort === 'rel' ? list : order(sort), q, total); }
+      else { chosen = picks(sort === 'new' || sort === 'rel' ? (lastTs.length ? baseRanked : list) : order(sort), q, total); }
       if (!plan) { plan = makePlan(list); }
       var msg = { id: q.id, plan: plan, add: q.add, from: q.from, total: total, fixed: lastFixed, lo: baseLo, hi: baseHi, cT: cT, cB: cB, cG: cG, cV: cV, cover: cover, relax: relax,
         hist: hist, sale: sale, gone: gone, fresh: fresh, sMin: total || sMax ? sMin : 0, sMax: sMax, ms: Math.round((performance.now() - t0) * 10) / 10 };
@@ -1147,11 +1200,41 @@
     for (var i = 0; i < els.length; i++) { if (!els[i].closest('#rrsx-root')) { return true; } }
     return false;
   }
+  /* 2026-11-29 (MAIN audit): typed search words were not measurable in GA4. Once per settled search (the first answer of the
+     page at once, live typing after 1.5 s of quiet), without filters: view_search_results fills GA4's own "Search term";
+     an empty answer also sends rr_search_empty. Terms the search alert would refuse (e-mail, web address, too long) and
+     anything with a phone-like run of digits are never sent. */
+  var gaDone = {}, gaTimer = 0, gaFirst = !!(params.get('keyword') || params.get('q'));     /* a search sent from the header: no waiting */
+  function gaTerm(s) {
+    var t = String(s || '').replace(/\s+/g, ' ').trim();
+    if (t.normalize) { t = t.normalize('NFC'); }
+    if (t.length < 2 || t.length > 40 || t.split(' ').length > 6) { return ''; }
+    if (!/^[0-9A-Za-zÀ-ÖØ-öø-ſ '&.\-\/+]+$/.test(t) || /https?|www|@|\.[a-z]{2,}\b|\/\//i.test(t) || /\d[\d \-\/]{6,}\d/.test(t)) { return ''; }
+    return t.toLowerCase().slice(0, 60);
+  }
+  function gaSearch(text, hits, src) {     /* src 'shop': ours gave up and the shop's own list stays (its total is unknown) */
+    clearTimeout(gaTimer);
+    var send = function () {
+      var t = gaTerm(text);
+      if (!t || gaDone[t] || S.text !== text || (!src && filterCount())) { return; }
+      gaDone[t] = 1;
+      var p = { search_term: t, rr_src: src || 'rrsx' };
+      if (hits !== null) { p.rr_hits = hits; }
+      try {
+        if (window.gtag) {
+          window.gtag('event', 'view_search_results', p);
+          if (hits === 0) { window.gtag('event', 'rr_search_empty', { search_term: t, rr_src: p.rr_src }); }
+        }
+      } catch (e) { /* no analytics */ }
+    };
+    if (gaFirst) { gaFirst = false; send(); } else { gaTimer = setTimeout(send, 1500); }
+  }
   function result(m) {
     /* 2026-11-20: our copy of the catalogue can miss a product the shop finds (item codes, new products).
        If the very first answer for a typed search is empty but the shop listed products, the shop's own list stays. */
     if (SEARCH_PAGE && !PREVIEW && !revealed && !m.add && !m.wait && !m.total && S.text && !filterCount() && shopFound()) { giveUp('shop has results'); return; }
     last = m; total = m.total; busy = false;
+    if (SEARCH_PAGE && !PREVIEW && !m.add && S.text && !filterCount()) { gaSearch(S.text, m.total, ''); }
     $.n.textContent = n(total) + ' találat'; $.see.textContent = n(total) + ' találat mutatása';
     if ($.sc) { $.sc.textContent = n(total) + ' termék'; }
     var fx = m.fixed ? Object.keys(m.fixed).map(function (k) { return m.fixed[k]; }) : null;
@@ -1286,6 +1369,9 @@
     }
     if (SEARCH_PAGE) { $.q = HEAD || root.querySelector('.rrsx-q'); $.q.value = S.text; }
     placeSide();
+    /* 2026-11-29 audit: when the shop's own list is empty, its "Nincs megjeleníthető termék" stood on screen until our results came.
+       Then our panel shows at once with grey placeholder cards; if ours fails, giveUp brings the shop's page back. */
+    if (SEARCH_PAGE && !PREVIEW && S.text && !shopFound()) { $.n.textContent = 'Keresés...'; reveal(); }
     return true;
   }
   function density(v, save) {
@@ -1410,6 +1496,7 @@
     if (revealWait) { removeEventListener('scroll', revealWait); revealWait = null; }
     if (W) { W.terminate(); W = null; }
     window.RRSX_DEAD = why || 1;
+    if (SEARCH_PAGE && !PREVIEW && S.text) { gaFirst = true; gaSearch(S.text, shopFound() ? null : 0, 'shop'); }     /* the term still counts in GA4 */
     document.removeEventListener('click', tapFilter, true);
     if (wantSheet) { wantSheet = false; var shopBtn = document.getElementById('js-open-filter-btn'); if (shopBtn) { shopBtn.click(); } }
     if (SEARCH_PAGE && !PREVIEW && S.text && why !== 'shop has results' && why !== 'shop has newer products') { withAlert(function () { window.RRSA.shop(params.get('keyword') || S.text); }); }   /* the shop's own empty page */
