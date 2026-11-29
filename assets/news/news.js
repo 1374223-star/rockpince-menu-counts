@@ -270,15 +270,17 @@
 
   function band() {
     var blk = document.querySelector('.footer-seo .rrn-band');
-    var main = document.querySelector('.column-right'), cont = main && main.closest('.container');
-    if (!blk || !cont || document.getElementById('rrn-band')) { return; }
+    var main = document.querySelector('.column-right');
+    if (!blk || !main || document.getElementById('rrn-band')) { return; }
     css();
     noCounts(blk);
-    var wrap = el('div', 'container');
+    /* 2026-11-29: at the end of the product column (after the list and the page numbers), not under the whole row, so
+       the docked filter panel of the left column never sits on top of it */
+    var wrap = el('div');
     wrap.id = 'rrn-band';
     blk.className += ' rrn-box';
     wrap.appendChild(blk);
-    cont.parentNode.insertBefore(wrap, cont.nextSibling);
+    main.appendChild(wrap);
     if (location.hash === '#rrn-band') { wrap.scrollIntoView({ block: 'start' }); }   /* "Összes ... hír" from a product page */
   }
 
