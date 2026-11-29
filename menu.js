@@ -2068,7 +2068,10 @@
   var body = document.body || document.documentElement;
   var isProduct = /product-page-body/.test(body.className);
   var isHome = /home-body/.test(body.className) || location.pathname === '/';
-  var isCart = /route=checkout\/cart/.test(location.search) || /\/kosar/.test(location.pathname);
+  /* 2026-11-29: the basket lives at /cart too ("Tovább a kosárhoz" goes there); without it the first-visit pickup toast
+     showed in the basket and covered the sticky "Tovább a pénztárba" bar for 12 s */
+  var isCart = /route=checkout\/cart/.test(location.search) || /^\/(cart|kosar)\b/.test(location.pathname) ||
+    /\/kosar/.test(location.pathname) || /\bsr-cart-page-body\b/.test(body.className);
   var phone = function () { return window.innerWidth < 768; };
 
   function ft(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' Ft'; }
