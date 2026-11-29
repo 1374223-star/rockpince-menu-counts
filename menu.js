@@ -3238,6 +3238,113 @@
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', start); } else { start(); }
 })();
 
+/* Hírlevél kupon ellenőrzés (owner 2026-11-29). A newsletter coupon (its checkout name starts with HÍRLEVÉL) works only
+   with the email it was sent to, without any login: in the checkout, from the shipping step on, the code + the checkout
+   email go to the order tracker (?rr=nlc, CouponCheckout.js). Another email -> the coupon is taken off with a note.
+   Same person as an earlier newsletter coupon order of another email (phone, name + postcode, address + name, last 12
+   months) -> a warning: "Nem én voltam, folytatom" (the owner gets an email) or "Kupon törlése". One decision per code
+   per browser session. Reads the checkout's own Vuex store (state.checkout), no DOM scraping, no per-frame work; any
+   failure leaves the checkout alone (the nightly coupon scan still flags misuse).
+   Switch: NLC_LIVE (also changes the newsletter pop-up and footer fine print); test before that with
+   localStorage rr-nlc-test = 1. Classes rr-cpw*. */
+(function () {
+  'use strict';
+  var NLC_LIVE = false;
+  function on() {
+    if (NLC_LIVE) { return true; }
+    try { return localStorage.getItem('rr-nlc-test') === '1'; } catch (e) { return false; }
+  }
+  window.__rrNlcOn = on;
+  if (!/^\/checkout/.test(location.pathname) || window.__rrNlc || !on()) { return; }
+  window.__rrNlc = true;
+  var APP = 'https://script.google.com/macros/s/AKfycbyZxl9EjPVUhT8_JxnLLPP6aswr6g62pXVs3MqyfdTOLYV3kC3UxfUy84emPbJ8sp34tw/exec?rr=nlc';
+  var STEPS = ['shippingmethod', 'paymentmethod', 'confirmation'];
+  var PICK = /szem[eé]lyes|[aá]tv[eé]tel|pont|automata|box|foxpost|packeta|parcel|locker/i;
+  var store = null, timer = 0, busy = false, asked = {};
+  function sget(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+  function sset(k, v) { try { sessionStorage.setItem(k, v); } catch (e) { /* private mode */ } }
+  function post(d, cb) {
+    var finished = false, end = function (r) { if (!finished) { finished = true; cb(r); } };
+    setTimeout(function () { end(null); }, 9000);
+    try {
+      fetch(APP, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(d) })
+        .then(function (r) { return r.json(); }).then(end, function () { end(null); });
+    } catch (e) { end(null); }
+  }
+  function css() {
+    if (document.getElementById('rr-cpw-css')) { return; }
+    var s = document.createElement('style'); s.id = 'rr-cpw-css';
+    s.appendChild(document.createTextNode(
+      '.rr-cpw-bg{position:fixed;inset:0;z-index:100000;background:rgba(10,16,24,.6);display:flex;align-items:center;justify-content:center;padding:16px}' +
+      '.rr-cpw{box-sizing:border-box;width:100%;max-width:440px;background:#fff;color:#222;border-radius:10px;padding:24px 22px 20px;box-shadow:0 12px 40px rgba(0,0,0,.35);font:15px/1.55 Arial,Helvetica,sans-serif}' +
+      '.rr-cpw h3{margin:0 0 10px;font:bold 19px/1.3 Arial,Helvetica,sans-serif;color:#111}' +
+      '.rr-cpw p{margin:0 0 12px}' +
+      '.rr-cpw button{display:block;width:100%;box-sizing:border-box;margin:8px 0 0;padding:13px 16px;border-radius:6px;font:bold 15px Arial,Helvetica,sans-serif;cursor:pointer}' +
+      '.rr-cpw .rr-cpw-go{background:#e52421;border:1px solid #e52421;color:#fff}' +
+      '.rr-cpw .rr-cpw-alt{background:#fff;border:1px solid #bbb;color:#333}'));
+    document.head.appendChild(s);
+  }
+  function modal(title, paras, buttons) {
+    css();
+    var bg = document.createElement('div'); bg.className = 'rr-cpw-bg';
+    var box = document.createElement('div'); box.className = 'rr-cpw';
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
+    var h = document.createElement('h3'); h.textContent = title; box.appendChild(h);
+    paras.forEach(function (t) { var p = document.createElement('p'); p.textContent = t; box.appendChild(p); });
+    buttons.forEach(function (b, i) {
+      var x = document.createElement('button'); x.type = 'button'; x.className = i ? 'rr-cpw-alt' : 'rr-cpw-go'; x.textContent = b[0];
+      x.addEventListener('click', function () { if (bg.parentNode) { bg.parentNode.removeChild(bg); } b[1](); });
+      box.appendChild(x);
+    });
+    bg.appendChild(box); document.body.appendChild(bg);
+    var first = box.querySelector('button'); if (first) { first.focus(); }
+  }
+  function drop() { try { store.dispatch('deleteCoupon'); } catch (e) { /* the coupon stays; the nightly scan still flags it */ } }
+  function run() {
+    var s = store.state, co = s.checkout || {}, c = co.coupon, route = (s.route && s.route.name) || '';
+    if (!c || !c.code || !/^H[IÍ]RLEV[EÉ]L\b/i.test(String(c.name || '')) || STEPS.indexOf(route) < 0) { return; }
+    var code = String(c.code).toUpperCase();
+    if (sget('rr-nlc-d:' + code)) { return; }   /* already decided in this session */
+    var p = co.personal || {}, up = (s.user && s.user.personal) || {};
+    var em = String(p.email || up.email || '').trim();
+    if (!em) { return; }
+    var sa = co.shippingAddress || {}, psa = co.personalShippingAddress || {}, a = sa.address_1 ? sa : (psa.address_1 ? psa : sa);
+    var d = { code: code, em: em, tel: String(p.telephone || up.telephone || a.telephone || ''), zip: String(a.postcode || ''),
+      addr: String(a.address_1 || ''), names: [[p.firstname || up.firstname || '', p.lastname || up.lastname || ''], [a.firstname || '', a.lastname || '']],
+      pickup: PICK.test(JSON.stringify(co.shippingMethod || '').slice(0, 600)) };
+    var key = [code, em, d.tel, d.zip, d.addr].join('|');
+    if (asked[key] || busy) { return; }
+    busy = true;
+    post(Object.assign({ a: 'check' }, d), function (r) {
+      busy = false; asked[key] = 1;
+      if (!r || !r.ok || !r.nl) { return; }
+      if (r.mismatch) {
+        drop();
+        modal('Ez a kupon másik e-mail címhez tartozik', [
+          'A hírlevél kupon csak azzal az e-mail címmel váltható be, amellyel feliratkoztál, ezért levettük a rendelésről.',
+          'Ha az a te címed, add meg azt az első lépésben, és váltsd be újra a kupont.'], [['Rendben', function () {}]]);
+        return;
+      }
+      if (r.warn) {
+        modal('Már volt hírlevél kuponod?', [
+          'Úgy látjuk, ezzel a névvel, címmel vagy telefonszámmal korábban már beváltottak egy hírlevél kupont. A hírlevél kupon személyenként egyszer jár.',
+          'Ha nem te voltál, például más is lakik ezen a címen, nyugodtan folytasd a rendelést.'], [
+          ['Nem én voltam, folytatom', function () { sset('rr-nlc-d:' + code, 'ok'); post(Object.assign({ a: 'ok' }, d), function () {}); }],
+          ['Kupon törlése', function () { sset('rr-nlc-d:' + code, 'drop'); drop(); post(Object.assign({ a: 'drop' }, d), function () {}); }]]);
+      }
+    });
+  }
+  var tries = 0;
+  (function wait() {
+    var root = document.querySelector('.checkout-app-container');
+    var vm = root && root.__vue__;
+    store = vm && vm.$store;
+    if (!store || typeof store.subscribe !== 'function') { if (tries++ < 60) { setTimeout(wait, 500); } return; }
+    store.subscribe(function () { clearTimeout(timer); timer = setTimeout(run, 600); });
+    timer = setTimeout(run, 600);
+  })();
+})();
+
 /* Newsletter 10% coupon pop-up (owner 2026-11-15). Signs people up through the shop's own newsletter
    form; the order-tracker Apps Script (NewsletterCoupon.js) then emails a single-use 10% code from
    info@ragnarock.hu within about 10 minutes, first order only, one code per email address.
@@ -3318,7 +3425,7 @@
       '<input type="email" name="em" placeholder="E-mail cím" autocomplete="email" required>' +
       '<label><input type="checkbox" name="ok"> Hozzájárulok ahhoz, hogy a Ragnarock - webáruház a nevemet és e-mail címemet hírlevelezési céllal kezelje és a részemre gazdasági reklámot is tartalmazó email hírleveleket küldjön.</label>' +
       '<div class="err"></div><button type="submit" class="go">Kérem a kupont</button></form>' +
-      '<div class="fine">Személyenként egy kupon jár, 30 napig érvényes. Ideiglenes vagy több e-mail címmel kért kuponokat érvénytelenítünk. Leiratkozni bármikor lehet.</div></div></div>';
+      '<div class="fine">' + (window.__rrNlcOn && window.__rrNlcOn() ? 'Személyenként egy kupon jár, 30 napig érvényes, és csak a megadott e-mail címmel váltható be. Ideiglenes vagy több e-mail címmel kért kuponokat érvénytelenítünk. Leiratkozni bármikor lehet.' : 'Személyenként egy kupon jár, 30 napig érvényes. Ideiglenes vagy több e-mail címmel kért kuponokat érvénytelenítünk. Leiratkozni bármikor lehet.') + '</div></div></div>';
     document.body.appendChild(bg);
     setTimeout(function () { bg.classList.add('show'); }, 20);
     function close() { bg.classList.remove('show'); setTimeout(function () { if (bg.parentNode) { bg.parentNode.removeChild(bg); } }, 250); }
@@ -3348,7 +3455,8 @@
           st.done = Date.now(); set(KEY, JSON.stringify(st));
           try { window.dispatchEvent(new Event('rr-nl-signup')); } catch (e) { /* the -10% tab test counts it (assets/campaigns) */ }
           bg.querySelector('.body').innerHTML = '<div class="ok"><div class="big">-10%</div><h3>Köszönjük, feliratkoztál!</h3>' +
-            '<p>Néhány percen belül megérkezik a kuponkódod erre a címre: <b></b>. Ha nem látod, nézd meg a Promóciók vagy a Spam mappát is.</p>' +
+            '<p>Néhány percen belül megérkezik a kuponkódod erre a címre: <b></b>. Ha nem látod, nézd meg a Promóciók vagy a Spam mappát is.' +
+            (window.__rrNlcOn && window.__rrNlcOn() ? ' Rendeléskor ezt az e-mail címet add meg, mert a kupon csak ezzel váltható be.' : '') + '</p>' +
             '<button type="button" class="go">Vásárlás folytatása</button></div>';
           bg.querySelector('.ok b').textContent = em;
           bg.querySelector('.ok .go').addEventListener('click', close);
@@ -3991,7 +4099,7 @@
     var b = box.querySelector('.subscribe-button');
     if (b && !box.querySelector('.rr-nls-fine')) {
       var f = document.createElement('div'); f.className = 'rr-nls-fine';
-      f.textContent = 'Személyenként egy kupon jár, 30 napig érvényes. Ideiglenes vagy több e-mail címmel kért kuponokat érvénytelenítünk. Leiratkozni bármikor lehet.';
+      f.textContent = (window.__rrNlcOn && window.__rrNlcOn() ? 'Személyenként egy kupon jár, 30 napig érvényes, és csak a megadott e-mail címmel váltható be. Ideiglenes vagy több e-mail címmel kért kuponokat érvénytelenítünk. Leiratkozni bármikor lehet.' : 'Személyenként egy kupon jár, 30 napig érvényes. Ideiglenes vagy több e-mail címmel kért kuponokat érvénytelenítünk. Leiratkozni bármikor lehet.');
       b.parentNode.appendChild(f);
     }
     return true;
