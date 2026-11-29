@@ -7002,6 +7002,56 @@
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', go); } else { go(); }
 })();
 
+/* Band news "Rockhírek" (owner 2026-11-29): assets/news/news.js on the home page, /rockhirek, band pages and product
+   pages, loaded when the browser is idle; plus a "Rockhírek" link in the top menu row and the phone menu, before
+   Ajándékkereső. Data and page text come from the nightly step "Band news" (rockoff-upload/src/news). */
+(function () {
+  if (window.__rrNewsLoad) { return; }
+  window.__rrNewsLoad = true;
+  function link(nav, item, cls) {
+    var c = item.cloneNode(false), a = nav.cloneNode(false);
+    c.removeAttribute('id'); a.removeAttribute('id'); a.removeAttribute('title');
+    a.setAttribute('href', '/rockhirek'); a.textContent = 'Rockhírek';
+    if (cls) { a.className = nav.className; }
+    c.appendChild(a);
+    item.parentNode.insertBefore(c, item);
+  }
+  function topLink() {
+    if (document.querySelector('a.nav-link[href$="/rockhirek"]')) { return; }
+    var nav = document.querySelector('a.nav-link[href$="/ajandekkereso"]') || document.querySelector('.headermenu-list a.nav-link[href*="husegprogram"]');
+    var item = nav && nav.closest('li');
+    if (!item) { return; }
+    link(nav, item);
+    /* 992-1199 px: one more link would push the top row onto a second line (1100 px tested); there it stays in the
+       phone menu and the home page strip only */
+    var s = document.createElement('style');
+    s.textContent = '@media (min-width:992px) and (max-width:1199.98px){.rrn-toplink{display:none!important}}';
+    document.head.appendChild(s);
+    item.previousElementSibling.className += ' rrn-toplink';
+  }
+  function phoneLink(tries) {
+    var nav = document.querySelector('#js-mobile-nav a[href$="/ajandekkereso"]') || document.querySelector('#js-mobile-nav a.mm-listitem__text[href*="husegprogram"]');
+    var item = nav && nav.closest('li');
+    if (!item) { if (tries > 0) { setTimeout(function () { phoneLink(tries - 1); }, 700); } return; }
+    if (!document.querySelector('#js-mobile-nav a[href$="/rockhirek"]')) { link(nav, item); }
+  }
+  function go() {
+    var b = document.body, p = location.pathname;
+    if (/\bhome-body\b/.test(b.className) || p === '/' || document.getElementById('rrn-app') ||
+        /^\/zenekarok\/[^\/]+\/?$/.test(p) || /\bproduct-page-body\b/.test(b.className)) {
+      var load = function () {
+        var s = document.createElement('script'); s.async = true;
+        s.src = 'https://1374223-star.github.io/rockpince-menu-counts/assets/news/news.js';
+        document.head.appendChild(s);
+      };
+      if (window.requestIdleCallback) { requestIdleCallback(load, { timeout: 3000 }); } else { setTimeout(load, 1500); }
+    }
+    setTimeout(topLink, 0);          /* after the gift finder link (same moment, added before this block) */
+    phoneLink(12);
+  }
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', go); } else { go(); }
+})();
+
 /* Filter loader for menu.js. PUBLIC = false: only browsers that opened a page with ?rrsx=1 get the filter (private test).
    PUBLIC = true: everybody. ?rrsx=0 turns it off in that browser.
    Search page, or a link that already carries filters: loads search.js at once.

@@ -1,0 +1,290 @@
+/* Band news, "Rockhírek" (owner 2026-11-29: "an automatic news panel ... every news regarding our stuff, so like a new
+   album came out, or this band member died, or this band is back together, or new concert near"). The items are written
+   every night by rockoff-upload/src/news (Claude writes them in Hungarian from public news feeds and concert listings;
+   data on branch "news": latest.json and b/<band key>.json).
+   - home page: ROCKHÍREK strip under the concert tiles (4 cards, upcoming concerts fill the gaps)
+   - /rockhirek (#rrn-app; the nightly also writes the page text itself, which is what Google reads): filters, more items
+   - band pages: the "<Band> hírek" block the nightly writes into the footer text is moved above the footer and styled
+   - product pages: a "<Band> hírek" box above the recommendations
+   Everything is placed below the first screen or on our own page, so nothing the visitor already sees moves.
+   No per-frame work, no scroll listener, no observer. */
+(function () {
+  'use strict';
+  if (window.__rrNews) { return; }
+  window.__rrNews = true;
+  var DATA = window.RRN_DATA || 'https://raw.githubusercontent.com/1374223-star/rockpince-menu-counts/news/';
+  var HUB = '/rockhirek';
+  var body = document.body, path = location.pathname;
+  if (!body) { return; }
+  var isHub = !!document.getElementById('rrn-app');
+  var isHome = !isHub && (/\bhome-body\b/.test(body.className) || path === '/');
+  var isBand = /^\/zenekarok\/[^\/]+\/?$/.test(path);
+  var isProduct = /\bproduct-page-body\b/.test(body.className);
+  if (!isHub && !isHome && !isBand && !isProduct) { return; }
+  var MONTHS = ['jan.', 'febr.', 'márc.', 'ápr.', 'máj.', 'jún.', 'júl.', 'aug.', 'szept.', 'okt.', 'nov.', 'dec.'];
+  var GROUP = { gig: 'gig', tour: 'gig', cancel: 'gig', album: 'rel', single: 'rel' };   /* the rest: band news */
+
+  function bandNorm(s) {   /* same as bandNorm in alerts.js and page_key in src/news/common.py */
+    s = String(s).replace(/&/g, ' and ').replace(/’/g, "'");
+    if (s.normalize) { s = s.normalize('NFKD'); }
+    s = s.replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^\x00-\x7f]/g, '');
+    s = s.replace(/\(.*?\)/g, ' ').replace(/[^a-z0-9]+/g, ' ').replace(/^\s+|\s+$/g, '');
+    return s.replace(/^the /, '').replace(/ /g, '');
+  }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) { e.className = cls; }
+    if (text !== undefined && text !== null) { e.textContent = text; }
+    if (tag === 'a') { e.setAttribute('data-rr-count-applied', '1'); }   /* no "[n]" product count from menu.js */
+    return e;
+  }
+  function noCounts(root) {   /* the same for links the server wrote (menu.js may have been there first) */
+    [].forEach.call(root.querySelectorAll('.rr-category-count'), function (c) { c.parentNode.removeChild(c); });
+    [].forEach.call(root.querySelectorAll('a'), function (a) { a.setAttribute('data-rr-count-applied', '1'); });
+  }
+  function huDate(d) {
+    var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(d || '');
+    return m ? m[1] + '. ' + MONTHS[+m[2] - 1] + ' ' + (+m[3]) + '.' : '';
+  }
+  function get(name, done) {
+    var x = new XMLHttpRequest();
+    x.open('GET', DATA + name);
+    x.onload = function () {
+      var d = null;
+      if (x.status === 200) { try { d = JSON.parse(x.responseText); } catch (e) { /* bad file */ } }
+      done(d);
+    };
+    x.onerror = function () { done(null); };
+    x.send();
+  }
+  function css() {
+    if (document.getElementById('rrn-css')) { return; }
+    var s = el('style');
+    s.id = 'rrn-css';
+    s.textContent =
+      '.rrn-home{padding-top:44px;padding-bottom:12px}' +
+      '.rrn-h{margin:0 0 22px!important;text-align:center;color:#fff!important;-webkit-text-fill-color:#fff!important;font-size:28px;font-weight:800;letter-spacing:.02em;text-transform:uppercase}' +
+      '.rrn-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}' +
+      '.rrn-card{display:flex;flex-direction:column;gap:7px;min-width:0;padding:14px 16px 16px;border:1px solid #1f4d6b;border-radius:10px;background:#0b2c45;color:#e8f1f7!important;text-decoration:none!important}' +
+      'a.rrn-card:hover,a.rrn-card:focus-visible{border-color:#9fd6f7}' +
+      '.rrn-top{display:flex;align-items:center;gap:10px}' +
+      '.rrn-pic{flex:none;width:52px;height:52px;border-radius:6px;background:#fff center/contain no-repeat}' +
+      '.rrn-who{min-width:0}' +
+      '.rrn-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0!important;font-size:12px;line-height:1.4;color:#8fb3c9}' +
+      '.rrn-tag{display:inline-block;padding:2px 7px;border-radius:4px;background:#123f5c;color:#9fd6f7;font-size:11px;font-weight:700;letter-spacing:.04em;line-height:1.4;text-transform:uppercase}' +
+      '.rrn-gig .rrn-tag,.rrn-tour .rrn-tag,.rrn-cancel .rrn-tag,.rrn-tag.rrn-gig{background:#e52421;color:#fff}' +
+      '.rrn-death .rrn-tag{background:#3a4148;color:#dde3e8}' +
+      '.rrn-bn{display:block;overflow:hidden;color:#9fd6f7;font-size:13px;font-weight:700;letter-spacing:.03em;text-overflow:ellipsis;text-transform:uppercase;white-space:nowrap}' +
+      '.rrn-ti{display:-webkit-box;overflow:hidden;color:#fff;font-size:15px;font-weight:600;line-height:1.35;-webkit-box-orient:vertical;-webkit-line-clamp:3}' +
+      '.rrn-tx{margin:0!important;color:#c9dbe7;font-size:14px;line-height:1.55}' +
+      '.rrn-all{display:block;width:max-content;max-width:100%;margin:22px auto 0;padding:11px 22px;border:1px solid #2a5f85;border-radius:6px;background:#0b344d;color:#fff!important;font-size:13px;font-weight:700;letter-spacing:.03em;text-decoration:none!important;text-transform:uppercase}' +
+      '.rrn-all:hover{border-color:#9fd6f7;background:#114a6d}' +
+      /* /rockhirek */
+      '.rrn-hub{color:#e8f1f7}.rrn-hub .rrn-lead{color:#c9dbe7;font-size:15px;line-height:1.6;max-width:760px}' +
+      '.rrn-hub h2{margin:26px 0 14px;color:#fff;font-size:22px;font-weight:800;text-transform:uppercase}' +
+      '.rrn-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 16px}' +
+      '.rrn-chip{padding:7px 14px;border:1px solid #2a5f85;border-radius:18px;background:#0b2c45;color:#e8f1f7;font-size:13px;font-weight:600;cursor:pointer}' +
+      '.rrn-chip[aria-pressed="true"]{border-color:#9fd6f7;background:#9fd6f7;color:#0b2c45}' +
+      '.rrn-find{flex:1 1 200px;max-width:280px;height:36px;padding:0 12px;border:1px solid #2a5f85;border-radius:18px;background:#071f31;color:#fff;font-size:14px}' +
+      '.rrn-list{display:grid;gap:12px}.rrn-list .rrn-card{flex-direction:row;align-items:flex-start;gap:16px}' +
+      '.rrn-list .rrn-body{display:flex;flex:1;flex-direction:column;gap:7px;min-width:0}.rrn-list .rrn-pic{width:84px;height:84px}' +
+      '.rrn-list .rrn-ti{-webkit-line-clamp:4;font-size:17px}.rrn-links{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}' +
+      '.rrn-links a{color:#9fd0ee!important}.rrn-on{border-color:#e52421!important;box-shadow:0 0 0 2px rgba(229,36,33,.35)}' +
+      '.rrn-cal{margin:0;padding:0;list-style:none}.rrn-cal li{display:flex;flex-wrap:wrap;gap:4px 12px;padding:10px 0;border-top:1px solid #1f4d6b;color:#c9dbe7;font-size:14px}' +
+      '.rrn-cal b{min-width:120px;color:#fff}.rrn-cal a{color:#9fd0ee!important}' +
+      /* band pages and product pages */
+      '.rrn-box{margin:28px 0 8px;padding:18px 20px;border:1px solid #1f4d6b;border-radius:10px;background:#0b2c45;color:#e8f1f7}' +
+      '.rrn-box h3,.rrn-box h4{margin:0 0 6px;color:#fff;font-size:18px;font-weight:800;text-transform:uppercase}' +
+      '.rrn-box h4{font-size:16px;text-transform:none}.rrn-box .rrn-item{padding:12px 0;border-top:1px solid #1f4d6b}' +
+      '.rrn-box .rrn-item p{margin:4px 0 0}.rrn-box .rrn-more,.rrn-box .rrn-all-l{font-size:13px}.rrn-box a{color:#9fd0ee!important}' +
+      '.rrn-box .rrn-cal{margin-top:4px}.rrn-box .rrn-all{margin:16px 0 0}' +
+      '.rrn-pl{display:flex;gap:10px;padding:10px 0;border-top:1px solid #1f4d6b;text-decoration:none!important}' +
+      '.rrn-pl .rrn-ti{font-size:15px;-webkit-line-clamp:2}.rrn-pl:hover .rrn-ti{text-decoration:underline}' +
+      '@media(max-width:991px){.rrn-row{grid-template-columns:repeat(2,minmax(0,1fr))}}' +
+      '@media(max-width:600px){.rrn-h{font-size:22px}.rrn-row{display:flex;overflow-x:auto;gap:12px;padding-bottom:6px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}' +
+      '.rrn-row>.rrn-card{flex:0 0 80%;scroll-snap-align:start}.rrn-list .rrn-pic{width:56px;height:56px}.rrn-box{padding:14px}}';
+    document.head.appendChild(s);
+  }
+
+  /* one news card; long = with the text (the /rockhirek list) */
+  function card(it, long) {
+    var a = el(long ? 'div' : 'a', 'rrn-card rrn-' + it.y);
+    if (long) { a.id = 'h-' + it.id; } else { a.href = HUB + '#h-' + it.id; }
+    var top = el('div', 'rrn-top'), who = el('div', 'rrn-who');
+    if (it.i) { var p = el('span', 'rrn-pic'); p.style.backgroundImage = 'url("' + it.i + '")'; top.appendChild(p); }
+    var meta = el('p', 'rrn-meta');
+    meta.appendChild(el('span', 'rrn-tag', it.l));
+    meta.appendChild(el('span', '', huDate(it.t)));
+    who.appendChild(meta);
+    who.appendChild(el('span', 'rrn-bn', it.b));
+    top.appendChild(who);
+    if (!long) {
+      a.appendChild(top);
+      a.appendChild(el('span', 'rrn-ti', it.h));
+      return a;
+    }
+    var bodyBox = el('div', 'rrn-body');
+    bodyBox.appendChild(top.removeChild(who));
+    bodyBox.appendChild(el('span', 'rrn-ti', it.h));
+    bodyBox.appendChild(el('p', 'rrn-tx', it.s));
+    var links = el('p', 'rrn-links');
+    if (it.p) { var s = el('a', '', it.b + ' termékek'); s.href = it.p; links.appendChild(s); }
+    (it.src || []).forEach(function (x) {
+      var l = el('a', '', 'Forrás: ' + x[0]);
+      l.href = x[1]; l.rel = 'nofollow noopener'; l.target = '_blank';
+      links.appendChild(l);
+    });
+    bodyBox.appendChild(links);
+    a.appendChild(bodyBox);
+    if (it.i) { a.appendChild(top.firstChild); }
+    return a;
+  }
+  function gigCard(c) {
+    var a = el('a', 'rrn-card rrn-gig');
+    a.href = c.p || HUB + '#koncertek';
+    var meta = el('p', 'rrn-meta');
+    meta.appendChild(el('span', 'rrn-tag', 'KONCERT'));
+    meta.appendChild(el('span', '', huDate(c.d)));
+    a.appendChild(meta);
+    a.appendChild(el('span', 'rrn-bn', c.b.join(', ')));
+    a.appendChild(el('span', 'rrn-ti', [c.v, c.city].filter(Boolean).join(', ')));
+    return a;
+  }
+
+  function home() {
+    get('latest.json', function (d) {
+      if (!d || document.querySelector('.rrn-home')) { return; }
+      var picks = [], used = {}, now = Date.now();
+      (d.items || []).forEach(function (it) {   /* only fresh news on the home page; upcoming concerts fill the rest */
+        if (picks.length < 4 && !used[it.k] && now - Date.parse(it.t) < 45 * 864e5) { used[it.k] = 1; picks.push(card(it)); }
+      });
+      (d.cal || []).forEach(function (c) {
+        if (picks.length < 4 && !c.k.some(function (k) { return used[k]; })) {
+          c.k.forEach(function (k) { used[k] = 1; });
+          picks.push(gigCard(c));
+        }
+      });
+      if (!picks.length) { return; }
+      css();
+      var wrap = el('div', 'container rrn-home'), row = el('div', 'rrn-row'), more = el('a', 'rrn-all', 'Összes hír');
+      wrap.appendChild(el('h2', 'module-head-title rrn-h', 'Rockhírek'));
+      picks.forEach(function (p) { row.appendChild(p); });
+      more.href = HUB;
+      wrap.appendChild(row);
+      wrap.appendChild(more);
+      var gigs = document.querySelector('.rr-gigs'), box = gigs && gigs.closest('.container');
+      var special = document.querySelector('.module-special-wrapper');
+      if (box && box.parentNode) { box.parentNode.insertBefore(wrap, box.nextSibling); } else if (special) { special.parentNode.insertBefore(wrap, special); }
+    });
+  }
+
+  function hub() {
+    var app = document.getElementById('rrn-app');
+    css();
+    get('latest.json', function (d) {
+      if (!d || !(d.items || []).length) { return; }
+      var old = app.querySelector('.rrn-list'), bar = el('div', 'rrn-bar'), list = el('div', 'rrn-list');
+      var want = 'all', q = '';
+      [['all', 'Mind'], ['gig', 'Koncertek'], ['rel', 'Új lemezek, dalok'], ['news', 'Zenekari hírek']].forEach(function (c) {
+        var b = el('button', 'rrn-chip', c[1]);
+        b.type = 'button';
+        b.setAttribute('aria-pressed', c[0] === want ? 'true' : 'false');
+        b.addEventListener('click', function () {
+          want = c[0];
+          [].forEach.call(bar.querySelectorAll('.rrn-chip'), function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+          draw();
+        });
+        bar.appendChild(b);
+      });
+      var find = el('input', 'rrn-find');
+      find.type = 'search'; find.placeholder = 'Zenekar keresése'; find.setAttribute('aria-label', 'Zenekar keresése');
+      find.addEventListener('input', function () { q = bandNorm(find.value); draw(); });
+      bar.appendChild(find);
+      function draw() {
+        list.textContent = '';
+        var n = 0;
+        d.items.forEach(function (it) {
+          if (want !== 'all' && (GROUP[it.y] || 'news') !== want) { return; }
+          if (q && it.k.indexOf(q) < 0) { return; }
+          list.appendChild(card(it, true));
+          n += 1;
+        });
+        if (!n) { list.appendChild(el('p', 'rrn-tx', 'Erre most nincs hír.')); }
+      }
+      draw();
+      if (old) { old.parentNode.insertBefore(bar, old); old.parentNode.replaceChild(list, old); }
+      noCounts(app);
+      var cal = app.querySelector('.rrn-cal');
+      if (cal) { cal.id = 'koncertek'; }
+      var m = /^#h-([a-z0-9]+)$/.exec(location.hash);
+      var hit = m && document.getElementById('h-' + m[1]);
+      if (hit) { hit.className += ' rrn-on'; hit.scrollIntoView({ block: 'center' }); }
+    });
+  }
+
+  function band() {
+    var blk = document.querySelector('.footer-seo .rrn-band');
+    var main = document.querySelector('.column-right'), cont = main && main.closest('.container');
+    if (!blk || !cont || document.getElementById('rrn-band')) { return; }
+    css();
+    noCounts(blk);
+    var wrap = el('div', 'container');
+    wrap.id = 'rrn-band';
+    blk.className += ' rrn-box';
+    wrap.appendChild(blk);
+    cont.parentNode.insertBefore(wrap, cont.nextSibling);
+    if (location.hash === '#rrn-band') { wrap.scrollIntoView({ block: 'start' }); }   /* "Összes ... hír" from a product page */
+  }
+
+  function product() {
+    var h = document.querySelector('.product-page-middle h1, .product-page-top__row h1');
+    if (!h || h.textContent.indexOf(' - ') < 0) { return; }
+    var k = bandNorm(h.textContent.split(' - ')[0].replace(/[™®]/g, ''));
+    if (!k) { return; }
+    get('b/' + k + '.json', function (d) {
+      if (!d || document.querySelector('.rrn-prod')) { return; }
+      var now = Date.now();
+      var items = (d.items || []).filter(function (it) { return now - Date.parse(it.t) < 150 * 864e5; }).slice(0, 2);
+      var cal = (d.cal || []).slice(0, 2);
+      if (!items.length && !cal.length) { return; }
+      var at = document.querySelector('section.product-page-middle-1') || document.querySelector('section.product-page-bottom');
+      if (!at || !at.parentNode) { return; }
+      css();
+      var box = el('section', 'rrn-box rrn-prod');
+      box.appendChild(el('h3', '', (d.b || '') + (items.length ? ' hírek' : ' koncertek')));
+      items.forEach(function (it) {
+        var a = el('a', 'rrn-pl rrn-' + it.y);
+        a.href = HUB + '#h-' + it.id;
+        var w = el('div', 'rrn-who'), meta = el('p', 'rrn-meta');
+        meta.appendChild(el('span', 'rrn-tag', it.l));
+        meta.appendChild(el('span', '', huDate(it.t)));
+        w.appendChild(meta);
+        w.appendChild(el('span', 'rrn-ti', it.h));
+        a.appendChild(w);
+        box.appendChild(a);
+      });
+      if (cal.length) {
+        var ul = el('ul', 'rrn-cal');
+        cal.forEach(function (c) {
+          var li = el('li');
+          li.appendChild(el('b', '', huDate(c.d)));
+          li.appendChild(el('span', '', [c.v, c.city].filter(Boolean).join(', ')));
+          if (c.u) { var t = el('a', '', 'Jegyek'); t.href = c.u; t.rel = 'nofollow noopener'; t.target = '_blank'; li.appendChild(t); }
+          ul.appendChild(li);
+        });
+        box.appendChild(ul);
+      }
+      var more = el('a', 'rrn-all', d.p ? 'Összes ' + (d.b || '') + ' termék és hír' : 'Összes hír');
+      more.href = d.p ? d.p + '#rrn-band' : HUB;
+      box.appendChild(more);
+      var wrap = el('div', 'container');
+      wrap.appendChild(box);
+      at.parentNode.insertBefore(wrap, at);
+    });
+  }
+
+  function start() {
+    if (isHub) { hub(); } else if (isHome) { home(); } else if (isBand) { band(); } else if (isProduct) { product(); }
+  }
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', start); } else { start(); }
+})();
