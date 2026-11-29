@@ -99,7 +99,7 @@
       '.rrn-list .rrn-body{display:flex;flex:1;flex-direction:column;gap:7px;min-width:0}.rrn-list .rrn-pic{width:84px;height:84px}' +
       '.rrn-list .rrn-ti{-webkit-line-clamp:4;font-size:17px}.rrn-links{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}' +
       '.rrn-links a{color:#9fd0ee!important}.rrn-on{border-color:#e52421!important;box-shadow:0 0 0 2px rgba(229,36,33,.35)}' +
-      /* Koncertnaptár (owner 2026-11-29): date | band + place | Jegyek, Pólók és egyéb termékek in straight columns;
+      /* Koncertnaptár (owner 2026-11-29): date | band + place | Pólók és egyéb termékek in straight columns (no Jegyek);
          phones: date, then band + place, then the two buttons side by side */
       /* owner 2026-11-29: "the red is too much and the jegyek and pólók buttons should be aligned to the left without
          breaking formation": the list is one grid whose rows share its columns (subgrid), the text column is as wide as
@@ -314,12 +314,11 @@
       if (cal.length) {
         var ul = el('ul', 'rrn-cal');
         cal.forEach(function (c) {
-          var li = el('li'), what = el('span', 'rrn-cw'), btns = el('span', 'rrn-cb');     /* same columns as the /rockhirek calendar */
+          var li = el('li'), what = el('span', 'rrn-cw');     /* same columns as the /rockhirek calendar; no ticket link
+                                                                 (owner 2026-11-29: "it just takes people away from our site") */
           li.appendChild(el('b', 'rrn-cd', huDate(c.d)));
           what.appendChild(el('span', '', [c.v, c.city].filter(Boolean).join(', ')));
           li.appendChild(what);
-          if (c.u) { var t = el('a', 'rrn-cbt', 'Jegyek'); t.href = c.u; t.rel = 'nofollow noopener'; t.target = '_blank'; btns.appendChild(t); }
-          li.appendChild(btns);
           ul.appendChild(li);
         });
         box.appendChild(ul);
