@@ -101,11 +101,16 @@
       '.rrn-links a{color:#9fd0ee!important}.rrn-on{border-color:#e52421!important;box-shadow:0 0 0 2px rgba(229,36,33,.35)}' +
       /* Koncertnaptár (owner 2026-11-29): date | band + place | Jegyek, Pólók és egyéb termékek in straight columns;
          phones: date, then band + place, then the two buttons side by side */
-      '.rrn-cal{margin:0;padding:0;list-style:none}.rrn-cal li{display:grid;grid-template-columns:170px minmax(0,1fr) auto;align-items:center;gap:6px 18px;padding:10px 0;border-top:1px solid #1f4d6b;color:#c9dbe7;font-size:14px;line-height:1.4}' +
+      /* owner 2026-11-29: "the red is too much and the jegyek and pólók buttons should be aligned to the left without
+         breaking formation": the list is one grid whose rows share its columns (subgrid), the text column is as wide as
+         the longest line (at most 560 px), so the buttons sit right after the text, in one straight column; no red */
+      '.rrn-cal{margin:0;padding:0;list-style:none}.rrn-cal li{display:grid;grid-template-columns:170px minmax(0,540px) auto;justify-content:start;align-items:center;gap:6px 18px;padding:10px 0;border-top:1px solid #1f4d6b;color:#c9dbe7;font-size:14px;line-height:1.4}' +
+      '@supports (grid-template-columns:subgrid){.rrn-cal{display:grid;grid-template-columns:170px fit-content(560px) max-content minmax(0,1fr);column-gap:18px}.rrn-cal li{grid-column:1/-1;grid-template-columns:subgrid}}' +
       '.rrn-cal .rrn-cd{white-space:nowrap;color:#fff;font-weight:700}.rrn-cal .rrn-cw{min-width:0}.rrn-cal .rrn-cw strong{color:#fff;font-weight:700}.rrn-cal .rrn-cw span{color:#c9dbe7}' +
       '.rrn-cal .rrn-cb{display:flex;gap:8px}.rrn-cal .rrn-cbt{display:inline-flex;align-items:center;justify-content:center;flex:0 0 84px;min-height:36px;padding:0 10px;border:1px solid #3f84b0;border-radius:6px;box-sizing:border-box;color:#9fd0ee!important;font-size:13px;font-weight:600;text-decoration:none!important;white-space:nowrap}' +
-      '.rrn-cal .rrn-cbt:hover{background:#123f5e}.rrn-cal .rrn-shop{flex-basis:206px;border-color:#e52421;background:#e52421;color:#fff!important}.rrn-cal .rrn-shop:hover{background:#c41d1a}.rrn-cal .rrn-none{visibility:hidden}' +
-      '@media (max-width:767px){.rrn-cal li{grid-template-columns:minmax(0,1fr);gap:4px}.rrn-cal .rrn-cb{margin-top:4px}.rrn-cal .rrn-cbt{flex:1 1 0}.rrn-cal .rrn-shop{flex:2 1 0}.rrn-cal .rrn-none{display:none}}' +
+      '.rrn-cal .rrn-cbt:hover{background:#123f5e}.rrn-cal .rrn-shop{flex-basis:206px;background:#0b344d;color:#fff!important}.rrn-cal .rrn-shop:hover{border-color:#9fd6f7;background:#114a6d}.rrn-cal .rrn-none{visibility:hidden}' +
+      '@media (min-width:768px) and (max-width:1099px){.rrn-cal{display:block}.rrn-cal li{grid-template-columns:150px minmax(0,1fr) auto}}' +
+      '@media (max-width:767px){.rrn-cal{display:block}.rrn-cal li{grid-template-columns:minmax(0,1fr);gap:4px}.rrn-cal .rrn-cb{margin-top:4px}.rrn-cal .rrn-cbt{flex:1 1 0}.rrn-cal .rrn-shop{flex:2 1 0}.rrn-cal .rrn-none{display:none}}' +
       /* band pages and product pages */
       '.rrn-box{margin:28px 0 8px;padding:18px 20px;border:1px solid #1f4d6b;border-radius:10px;background:#0b2c45;color:#e8f1f7}' +
       '.rrn-box h3,.rrn-box h4{margin:0 0 6px;color:#fff;font-size:18px;font-weight:800;text-transform:uppercase}' +
