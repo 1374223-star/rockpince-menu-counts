@@ -1,7 +1,8 @@
 /* Search alerts (owner idea 2026-11-17, built 2026-11-19). When a search finds nothing, a small box under the
    "nincs találat" message offers an email when something matching arrives. Loaded by search.js, only on such pages.
    Nothing opens by itself: the box sits in the page, no popup. The request goes to the order tracker web app
-   (POST ?rr=sa, SearchAlerts.js), which sends a confirmation email; alerts start only after the person confirms.
+   (POST ?rr=sa, SearchAlerts.js). No confirmation email since 2026-11-29 (owner: "conformation is pointless"): the
+   watch is on at once, every letter has unsubscribe links, and the texts do not explain the sending rules.
    window.RRSA.mount(host, term) fills host with the box. */
 (function () {
   'use strict';
@@ -86,11 +87,11 @@
     }
     box.innerHTML =
       '<p class="rrsa-h">' + BELL + '<span>Szóljunk, ha megérkezik?</span></p>' +
-      '<p class="rrsa-i">Ha lesz találat erre: <b></b>, küldünk egy emailt. Legfeljebb hetente egyet, és csak ha tényleg van új termék.</p>' +
+      '<p class="rrsa-i">Ha lesz találat erre: <b></b>, küldünk egy emailt.</p>' +
       '<form novalidate><div class="rrsa-r"><input class="rrsa-e" type="email" name="email" autocomplete="email" inputmode="email" placeholder="Email címed" aria-label="Email címed">' +
       '<button type="submit" class="rrsa-b">Kérem</button></div>' +
       '<input class="rrsa-hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">' +
-      '<p class="rrsa-m" role="status"></p><p class="rrsa-f">Megerősítő levelet küldünk. Bármikor leiratkozhatsz.</p></form>';
+      '<p class="rrsa-m" role="status"></p><p class="rrsa-f">Bármikor leiratkozhatsz.</p></form>';
     box.querySelector('.rrsa-i b').textContent = '„' + term + '”';
     var f = box.querySelector('form'), input = box.querySelector('.rrsa-e'), btn = box.querySelector('.rrsa-b'), msg = box.querySelector('.rrsa-m');
     input.value = customerEmail();
@@ -105,8 +106,8 @@
         if (r.ok) {
           remember(term);
           ga('rr_search_alert');
-          box.innerHTML = '<p class="rrsa-h">' + BELL + '<span>Már csak egy lépés</span></p><p class="rrsa-i"></p>';
-          box.querySelector('.rrsa-i').textContent = 'Ha ezt még nem kérted, pár percen belül kapsz egy megerősítő levelet. Csak a benne lévő gomb megnyomása után értesítünk. Ha nem találod, nézd meg a Spam mappát is.';
+          box.innerHTML = '<p class="rrsa-h">' + BELL + '<span>Kész, szólunk!</span></p><p class="rrsa-i"></p>';
+          box.querySelector('.rrsa-i').textContent = 'Emailt küldünk, ha érkezik ilyen termék.';
           return;
         }
         msg.textContent = ERR[r.error] || ERR.other;
