@@ -137,3 +137,111 @@
   }
   start(0);
 })();
+
+/* Basket restore for the second basket reminder email (owner 2026-11-30; BasketReminder.js in the order tracker).
+   /cart?rr_kosar=303644~L,290297 puts those products back into the basket (sizes by name, the way the shop's own product
+   form adds them), skips what is already in it or no longer for sale, then reloads the basket page without the parameter.
+   Adds go one by one with no basket read in between and no cartChanged until the reload: a basket read during an add can
+   undo that add on Shoprenter's side (the size buttons' trap). Runs only with the parameter, once per tab. */
+(function () {
+  'use strict';
+  if (window.__rrBskR) { return; }
+  window.__rrBskR = true;
+  var m = /[?&]rr_kosar=([^&#]*)/.exec(location.search);
+  if (!m || !document.body) { return; }
+  var ADD = '/index.php?route=module/cart/callback', KEY = 'rr-bskr-done';
+  var ALIAS = { XXL: '2XL', XXXL: '3XL', XXXXL: '4XL', XXXXXL: '5XL', XXXXXXL: '6XL', '2X': '2XL', '3X': '3XL', '4X': '4XL', '5X': '5XL' };
+  function sizeKey(s) {   /* same as sizeKey in assets/alerts/size_alert.js */
+    var t = String(s || '');
+    if (t.normalize) { t = t.normalize('NFC'); }
+    t = t.toUpperCase().replace(/\s+/g, ' ').trim();
+    var n = /^(?:EU ?)?(\d{2}(?:[.,]5)?)(?:$| ?EU$| ?[\/(] ?(?:UK|US|EU) ?\d| (?:UK|US) ?\d)/.exec(t);
+    if (n) { var v = Number(n[1].replace(',', '.')); if (v >= 15 && v <= 52) { return String(v); } }
+    var k = t.replace(/ /g, '');
+    return ALIAS[k] || k;
+  }
+  var want = m[1].split(',').map(function (part) {
+    var b = part.split('~'), z = '';
+    try { z = b[1] ? decodeURIComponent(b[1]) : ''; } catch (e) { z = ''; }
+    return /^\d{1,9}$/.test(b[0]) ? { id: b[0], z: z } : null;
+  }).filter(Boolean).slice(0, 8);
+  var clean = location.pathname + location.search.replace(/([?&])rr_kosar=[^&#]*&?/, '$1').replace(/[?&]$/, '') + location.hash;
+  try { history.replaceState(history.state, '', clean); } catch (e) { /* old browser: the reload below still drops it */ }
+  try { if (sessionStorage.getItem(KEY) === m[1]) { return; } sessionStorage.setItem(KEY, m[1]); } catch (e) { /* the basket check below still stops doubles */ }
+  if (!want.length) { return; }
+
+  var note = document.createElement('div');
+  note.className = 'rr-bskr';
+  note.setAttribute('role', 'status');
+  note.style.cssText = 'position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:100000;background:#111;color:#fff;' +
+    'border:1px solid #e52421;border-radius:6px;padding:12px 18px;font:600 15px/1.4 Arial,Helvetica,sans-serif;' +
+    'box-shadow:0 4px 18px rgba(0,0,0,.35);max-width:90vw;text-align:center';
+  note.textContent = 'Visszatesszük a termékeket a kosaradba...';
+  document.body.appendChild(note);
+
+  function call(body) {   /* the theme's basket endpoint; read to the end: leaving earlier can lose the item */
+    return fetch(ADD, { method: 'POST', credentials: 'include',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' }, body: body })
+      .then(function (r) { if (!r.ok) { throw new Error('basket'); } return r.json(); });
+  }
+  function count(j) { return Number(j && j.countProducts) || 0; }
+  function wait(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
+  function inCart(j, w) {
+    return (j && j.products || []).some(function (p) {
+      if (String(p.product_id || p.productId) !== w.id) { return false; }
+      return !w.z || (p.option || []).some(function (o) { return sizeKey(o.value) === sizeKey(w.z); });
+    });
+  }
+  /* the product's own form as the shop's quick view serves it, with the size picked by name; null = cannot add */
+  function body(w) {
+    return fetch('/index.php?route=product/quickview&product_id=' + encodeURIComponent(w.id), { credentials: 'include' })
+      .then(function (r) { if (!r.ok) { throw new Error('page'); } return r.text(); })
+      .then(function (html) {
+        var form = new DOMParser().parseFromString(html, 'text/html').querySelector('form#product');
+        if (!form || !form.querySelector('input[name="product_id"]')) { return null; }
+        var sels = form.querySelectorAll('select[name^="option["]');
+        if (sels.length > 1 || (sels.length && !w.z)) { return null; }
+        var out = new URLSearchParams();
+        Array.prototype.forEach.call(form.querySelectorAll('input[name]'), function (i) {
+          if ((i.type === 'checkbox' || i.type === 'radio') && !i.checked) { return; }
+          out.append(i.name, i.name === 'quantity' ? '1' : i.value);
+        });
+        if (sels.length) {
+          var opt = Array.prototype.filter.call(sels[0].options, function (o) { return o.value && sizeKey(o.textContent) === sizeKey(w.z); })[0];
+          if (!opt) { return null; }   /* that size is gone */
+          out.append(sels[0].name, opt.value);
+        }
+        if (!out.has('quantity')) { out.append('quantity', '1'); }
+        return out.toString();
+      });
+  }
+
+  var added = 0, already = 0;
+  call('').then(function (cart) {
+    var base = count(cart), list = want.filter(function (w) { if (inCart(cart, w)) { already++; return false; } return true; });
+    return list.reduce(function (chain, w) {
+      return chain.then(function () {
+        return body(w).then(function (b) {
+          if (!b) { return; }
+          return call(b).then(function (j) {
+            if (count(j) > base) { base = count(j); added++; return; }
+            return wait(700).then(function () { return call(''); }).then(function (k) {   /* the answer can lag behind the add */
+              if (count(k) > base) { base = count(k); added++; return; }
+              if (!inCart(k, w)) { return call(b).then(function (n) { if (count(n) > base) { base = count(n); added++; } }); }
+            });
+          });
+        }).catch(function () { /* this one could not go back; the next one still tries */ });
+      });
+    }, Promise.resolve());
+  }).catch(function () { /* no basket answer: the page stays as it is */ }).then(function () {
+    try { if (window.gtag) { window.gtag('event', 'rr_basket_restore', { rr_camp: 'basket2', value: added }); } } catch (e) { /* */ }
+    if (added) {
+      try { localStorage.setItem('cartModified', '1'); } catch (e) { /* private mode */ }
+      location.replace(clean);
+      return;
+    }
+    note.textContent = already === want.length ? 'Már minden a kosaradban van.' :
+      already ? 'Ami még kapható, az már a kosaradban van.' : 'Ezek a termékek közben elfogytak.';
+    setTimeout(function () { if (note.parentNode) { note.parentNode.removeChild(note); } }, 3000);
+  });
+})();
