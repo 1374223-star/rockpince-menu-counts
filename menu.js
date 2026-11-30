@@ -2053,9 +2053,10 @@
   var CLOSED_DATES = ['2026-12-24', '2026-12-25', '2026-12-26', '2027-01-01'];  /* shop closed: no "MOST NYITVA" */
   var XMAS_UNTIL = '2026-12-24';
   /* owner 2026-11-30: holiday opening hours, the two weekends before Christmas (Saturday 2 hours longer, Sunday open).
-     The open/closed chip uses them, and the Christmas bar shows HOLIDAY_TEXT in turns until HOLIDAY_UNTIL. */
+     The open/closed chip uses them, and the Christmas bar shows HOLIDAY_HTML in turns until HOLIDAY_UNTIL.
+     Owner 2026-11-30: one line of dates and hours was "awfully confusing": a small heading, then one row per day. */
   var EXTRA_HOURS = { '2026-12-12': [10, 16], '2026-12-13': [10, 14], '2026-12-19': [10, 16], '2026-12-20': [10, 14] };
-  var HOLIDAY_TEXT = 'Ünnepi nyitvatartás: dec. 12. és 19. 10-16, dec. 13. és 20. 10-14';
+  var HOLIDAY_HTML = '<span class="rr-xmas-h">Ünnepi nyitvatartás</span><span class="rr-xmas-d">Szombat (dec. 12., 19.): 10-16</span> <span class="rr-xmas-d">Vasárnap (dec. 13., 20.): 10-14</span>';
   var HOLIDAY_UNTIL = '2026-12-20';
   function hoursOn(ymd, dow) { return EXTRA_HOURS[ymd] || (CLOSED_DATES.indexOf(ymd) >= 0 ? null : HOURS[dow]); }
   function addDays(ymd, k) {
@@ -2663,7 +2664,7 @@
        height of the longer one and nothing below it moves. */
     var msgs = ['Rendeld meg időben az ajándékokat, hogy karácsonyra megérkezzenek!'];
     var links = ['/ajandekkereso'], labels = ['Ajándékkereső'];
-    if (budapestNow().ymd <= HOLIDAY_UNTIL) { msgs.push(HOLIDAY_TEXT); links.push('/uzletunk'); labels.push('Ünnepi nyitvatartás'); }
+    if (budapestNow().ymd <= HOLIDAY_UNTIL) { msgs.push(HOLIDAY_HTML); links.push('/uzletunk'); labels.push('Ünnepi nyitvatartás'); }
     var bar = el('div', 'rr-xmas', '<span class="rr-xmas-text rr-xmas-msgs">' + msgs.map(function (m, i) {
       return '<span class="rr-xmas-m' + (i ? ' rr-xmas-hide' : '') + '">' + m + '</span>';
     }).join('') + '</span>');
@@ -2819,7 +2820,9 @@
     /* Christmas bar v2 (owner 2026-11-14): ~15% taller, string lights on the top edge, canvas snowfall */
     '.rr-xmas { position: relative; overflow: hidden; padding: 14px 14px 8px !important; font-size: 14px !important; }' +
     '.rr-xmas-text { position: relative; z-index: 3; text-shadow: 0 1px 3px rgba(0,0,0,.45); }' +
-    '.rr-xmas-msgs { display: grid; } .rr-xmas-m { grid-area: 1 / 1; transition: opacity .5s, visibility .5s; }' +
+    '.rr-xmas-msgs { display: grid; } .rr-xmas-m { grid-area: 1 / 1; align-self: center; transition: opacity .5s, visibility .5s; }' +
+    '.rr-xmas-h { display: block; font-size: .82em; letter-spacing: .06em; opacity: .9; }' +
+    '.rr-xmas-d { display: inline-block; white-space: nowrap; margin: 0 .7em; }' +
     '.rr-xmas-hide { opacity: 0; visibility: hidden; }' +
     '.rr-xmas canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }' +
     '.rr-lights { position: absolute; left: 0; right: 0; top: 0; height: 14px; z-index: 4; pointer-events: none; }' +
