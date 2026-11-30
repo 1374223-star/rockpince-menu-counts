@@ -1599,12 +1599,17 @@
     ['truck', 'Ingyenes szállítás 30 000 Ft felett'],
     ['lock', 'Biztonságos online bankkártyás fizetés (SimplePay)']
   ];
+  /* owner 2026-11-30 ("Yes, hide it"): Plastic Head / Razamataz pages carry the red KARÁCSONY UTÁN ÉRKEZIK label
+     (rr-kue block), so the "1-2 munkanap" delivery row is left out there */
+  var AFTER_XMAS = { plastichead: 1, razamataz: 1 };
   function build() {
     var box = document.querySelector('.product-cart-box');
     if (!box || box.querySelector('.rr-trust')) { return; }
+    var p = window.ShopRenter && window.ShopRenter.product;
+    var late = !!(p && AFTER_XMAS[String(p.brand || '').toLowerCase()]);
     var list = document.createElement('ul');
     list.className = 'rr-trust';
-    list.innerHTML = ROWS.map(function (r) {
+    list.innerHTML = ROWS.filter(function (r) { return !(late && r[0] === 'clock'); }).map(function (r) {
       return '<li><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" ' +
         'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[r[0]] + '</svg><span>' + r[1] + '</span></li>';
     }).join('');
