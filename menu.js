@@ -7517,3 +7517,104 @@
     new MutationObserver(function () { clearTimeout(bt); bt = setTimeout(later, 200); }).observe(document.body, { childList: true });
   }
 })();
+
+/* "KARÁCSONY UTÁN ÉRKEZIK" label (owner 2026-11-30: "everything plastichead and everything razamataz gets this, very
+   visible, red background"). Product pages: the page's own ShopRenter.product.brand names the maker (PLASTICHEAD /
+   Razamataz) -> a red banner at the top of the buy box and a red strip over the main picture. Product cards: the ids
+   come from assets/labels/after_xmas.json (nightly step "After-Christmas label", src/labels/after_xmas.py) -> a red
+   strip along the bottom of the card picture (no layout change, cards in a row stay aligned). Class prefix rr-kue. */
+(function () {
+  'use strict';
+  if (window.__rrKue) { return; }
+  window.__rrKue = true;
+  var TEXT = 'KARÁCSONY UTÁN ÉRKEZIK';
+  var LIST = 'https://1374223-star.github.io/rockpince-menu-counts/assets/labels/after_xmas.json';
+  var MAKERS = { plastichead: 1, razamataz: 1 };
+  var css =
+    '.rr-kue-strip{position:absolute;left:0;right:0;bottom:0;z-index:5;background:#e52421;color:#fff;text-align:center;' +
+    'font:800 12px/1.2 Poppins,Arial,sans-serif;letter-spacing:.05em;text-transform:uppercase;padding:7px 4px;' +
+    'pointer-events:none;box-shadow:0 -2px 8px rgba(0,0,0,.25)}' +
+    '.product-image__main>.rr-kue-strip{font-size:17px;padding:11px 6px}' +
+    '.rr-kue-box{background:#e52421;color:#fff;text-align:center;font:900 19px/1.25 Poppins,Arial,sans-serif;letter-spacing:.05em;' +
+    'text-transform:uppercase;padding:14px 12px;border-radius:6px;margin:0 0 14px;box-shadow:0 3px 14px rgba(229,36,33,.4)}' +
+    '@media (max-width:767px){.rr-kue-strip{font-size:10.5px;padding:5px 2px;letter-spacing:.03em}' +
+    '.product-image__main>.rr-kue-strip{font-size:14px;padding:8px 4px}.rr-kue-box{font-size:16px;padding:12px 10px}}';
+  var ids = null;
+  function addCss() {
+    if (document.getElementById('rr-kue-css')) { return; }
+    var st = document.createElement('style');
+    st.id = 'rr-kue-css';
+    st.appendChild(document.createTextNode(css));
+    document.head.appendChild(st);
+  }
+  function strip(host) {
+    if (!host || host.getAttribute('data-rr-kue-s')) { return; }
+    host.setAttribute('data-rr-kue-s', '1');
+    if (getComputedStyle(host).position === 'static') { host.style.position = 'relative'; }
+    var s = document.createElement('div');
+    s.className = 'rr-kue-strip';
+    s.textContent = TEXT;
+    host.appendChild(s);
+  }
+  function cardId(card) {
+    var b = card.querySelector('[data-product-id]');
+    if (b) { return b.getAttribute('data-product-id'); }
+    var q = card.querySelector('.btn-quickview[data-src]');
+    var m = q && q.getAttribute('data-src').match(/product_id=(\d+)/);
+    if (m) { return m[1]; }
+    var a = card.querySelector('a[href]');
+    m = a && a.getAttribute('href').match(/-(\d{5,})\/?(\?|#|$)/);
+    return m ? m[1] : '';
+  }
+  function scanCards() {
+    if (!ids) { return; }
+    var cards = document.querySelectorAll('.product-card:not([data-rr-kue])');
+    for (var i = 0; i < cards.length; i++) {
+      cards[i].setAttribute('data-rr-kue', '1');
+      if (ids[cardId(cards[i])]) { addCss(); strip(cards[i].querySelector('.product-card-image')); }
+    }
+  }
+  function productPage() {
+    var p = window.ShopRenter && window.ShopRenter.product;
+    if (!p || !MAKERS[String(p.brand || '').toLowerCase()]) { return; }
+    addCss();
+    var box = document.querySelector('.product-cart-box');
+    if (box && !box.querySelector('.rr-kue-box')) {
+      var b = document.createElement('div');
+      b.className = 'rr-kue-box';
+      b.textContent = TEXT;
+      box.insertBefore(b, box.firstChild);
+    }
+    strip(document.querySelector('.product-image__main'));
+  }
+  function load() {
+    var x = new XMLHttpRequest();
+    x.open('GET', LIST, true);
+    x.onload = function () {
+      if (x.status !== 200) { return; }
+      try {
+        var list = JSON.parse(x.responseText).ids || [], map = {};
+        for (var i = 0; i < list.length; i++) { map[list[i]] = 1; }
+        ids = map;
+      } catch (e) { return; }
+      scanCards();
+    };
+    x.send();
+  }
+  function start() {
+    productPage();
+    if (!document.querySelector('.product-card')) {   /* no cards yet: load the list once the first ones appear */
+      if (!window.MutationObserver) { return; }
+      var w = new MutationObserver(function () { if (document.querySelector('.product-card')) { w.disconnect(); load(); } });
+      w.observe(document.documentElement, { childList: true, subtree: true });
+    } else {
+      load();
+    }
+    if (window.MutationObserver) {
+      var t = null;
+      new MutationObserver(function () { clearTimeout(t); t = setTimeout(scanCards, 300); })
+        .observe(document.documentElement, { childList: true, subtree: true });
+    }
+  }
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', start); } else { start(); }
+})();
