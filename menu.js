@@ -2052,6 +2052,15 @@
   var HOURS = { 1: [12, 18], 2: [12, 18], 3: [12, 18], 4: [12, 18], 5: [12, 18], 6: [10, 14] };  /* Sunday closed */
   var CLOSED_DATES = ['2026-12-24', '2026-12-25', '2026-12-26', '2027-01-01'];  /* shop closed: no "MOST NYITVA" */
   var XMAS_UNTIL = '2026-12-24';
+  /* owner 2026-11-30: holiday opening hours, the two weekends before Christmas (Saturday 2 hours longer, Sunday open).
+     The open/closed chip uses them, and the Christmas bar shows HOLIDAY_TEXT in turns until HOLIDAY_UNTIL. */
+  var EXTRA_HOURS = { '2026-12-12': [10, 16], '2026-12-13': [10, 14], '2026-12-19': [10, 16], '2026-12-20': [10, 14] };
+  var HOLIDAY_TEXT = 'Ünnepi nyitvatartás: dec. 12. és 19. 10-16, dec. 13. és 20. 10-14';
+  var HOLIDAY_UNTIL = '2026-12-20';
+  function hoursOn(ymd, dow) { return EXTRA_HOURS[ymd] || (CLOSED_DATES.indexOf(ymd) >= 0 ? null : HOURS[dow]); }
+  function addDays(ymd, k) {
+    return new Date(Date.UTC(+ymd.slice(0, 4), +ymd.slice(5, 7) - 1, +ymd.slice(8, 10)) + k * 864e5).toISOString().slice(0, 10);
+  }
   var GIG_ASSETS = 'https://1374223-star.github.io/rockpince-menu-counts/assets/';
   var GIGS = [  /* shown until `until` (Budapest date); logo/art = GIG_ASSETS + key + '-logo.webp' / '-battle.webp' */
     { key: 'accept', label: 'Accept', keyword: 'accept', until: '2026-12-06', date: '2026. december 6.', place: 'Barba Negra',
@@ -2628,16 +2637,16 @@
     var a = row.querySelector('.rr-open') || el('a', 'rr-open');
     a.href = '/uzletunk';
     if (!a.parentNode) { ul.parentNode.insertBefore(a, ul); ul.parentNode.style.display = 'flex'; ul.parentNode.style.alignItems = 'center'; ul.parentNode.style.justifyContent = 'flex-end'; }
-    var now = budapestNow(), h = HOURS[now.dow], closedDay = CLOSED_DATES.indexOf(now.ymd) >= 0;
-    var open = h && !closedDay && now.min >= h[0] * 60 && now.min < h[1] * 60;
+    var now = budapestNow(), h = hoursOn(now.ymd, now.dow);   /* holiday days and closed days by date, else the week */
+    var open = h && now.min >= h[0] * 60 && now.min < h[1] * 60;
     var text;
     if (open) { text = 'Bolt most nyitva · ma ' + h[1] + ':00-ig'; }
-    else if (h && !closedDay && now.min < h[0] * 60) { text = 'Bolt zárva · ma ' + h[0] + ':00-kor nyit'; }
+    else if (h && now.min < h[0] * 60) { text = 'Bolt zárva · ma ' + h[0] + ':00-kor nyit'; }
     else {
       var names = ['vasárnap', 'hétfőn', 'kedden', 'szerdán', 'csütörtökön', 'pénteken', 'szombaton'];
-      for (var k = 1; k <= 7; k++) {
-        var d = (now.dow + k) % 7;
-        if (HOURS[d]) { text = 'Bolt zárva · ' + (k === 1 ? 'holnap' : names[d]) + ' ' + HOURS[d][0] + ':00-kor nyit'; break; }
+      for (var k = 1; k <= 14; k++) {
+        var d = (now.dow + k) % 7, hk = hoursOn(addDays(now.ymd, k), d);
+        if (hk) { text = 'Bolt zárva · ' + (k === 1 ? 'holnap' : names[d]) + ' ' + hk[0] + ':00-kor nyit'; break; }
       }
     }
     a.className = 'rr-open ' + (open ? 'on' : 'off');
@@ -2649,11 +2658,29 @@
     if (budapestNow().ymd > XMAS_UNTIL || document.querySelector('.rr-xmas')) { return; }
     var head = document.querySelector('.header');
     if (!head) { return; }
-    /* owner 2026-11-14: this text only, in caps (the .rr-xmas style is uppercase) */
-    var bar = el('div', 'rr-xmas', '<span class="rr-xmas-text">Rendeld meg időben az ajándékokat, hogy karácsonyra megérkezzenek!</span>');
-    /* same text; a tap leads to the gift finder (owner 2026-11-18) */
-    bar.style.cursor = 'pointer'; bar.setAttribute('role', 'link'); bar.setAttribute('aria-label', 'Ajándékkereső');
-    bar.addEventListener('click', function () { location.href = '/ajandekkereso'; });
+    /* owner 2026-11-14: this text only, in caps (the .rr-xmas style is uppercase). Owner 2026-11-30: until 20 Dec it
+       takes turns with the holiday opening hours every 5 s. Both messages sit in one grid cell, so the bar keeps the
+       height of the longer one and nothing below it moves. */
+    var msgs = ['Rendeld meg időben az ajándékokat, hogy karácsonyra megérkezzenek!'];
+    var links = ['/ajandekkereso'], labels = ['Ajándékkereső'];
+    if (budapestNow().ymd <= HOLIDAY_UNTIL) { msgs.push(HOLIDAY_TEXT); links.push('/uzletunk'); labels.push('Ünnepi nyitvatartás'); }
+    var bar = el('div', 'rr-xmas', '<span class="rr-xmas-text rr-xmas-msgs">' + msgs.map(function (m, i) {
+      return '<span class="rr-xmas-m' + (i ? ' rr-xmas-hide' : '') + '">' + m + '</span>';
+    }).join('') + '</span>');
+    var shown = 0;
+    /* a tap leads to the gift finder (owner 2026-11-18), or to the shop page while the opening hours show */
+    bar.style.cursor = 'pointer'; bar.setAttribute('role', 'link'); bar.setAttribute('aria-label', labels[0]);
+    bar.addEventListener('click', function () { location.href = links[shown] || links[0]; });
+    if (msgs.length > 1) {
+      setInterval(function () {   /* one class swap every 5 s; the fade is a CSS opacity transition */
+        if (document.hidden) { return; }
+        var m = bar.querySelectorAll('.rr-xmas-m');
+        m[shown].classList.add('rr-xmas-hide');
+        shown = (shown + 1) % m.length;
+        m[shown].classList.remove('rr-xmas-hide');
+        bar.setAttribute('aria-label', labels[shown]);
+      }, 5000);
+    }
     var top = head.closest('.section-wrapper') || head;
     top.parentNode.insertBefore(bar, top);
   }
@@ -2792,6 +2819,8 @@
     /* Christmas bar v2 (owner 2026-11-14): ~15% taller, string lights on the top edge, canvas snowfall */
     '.rr-xmas { position: relative; overflow: hidden; padding: 14px 14px 8px !important; font-size: 14px !important; }' +
     '.rr-xmas-text { position: relative; z-index: 3; text-shadow: 0 1px 3px rgba(0,0,0,.45); }' +
+    '.rr-xmas-msgs { display: grid; } .rr-xmas-m { grid-area: 1 / 1; transition: opacity .5s, visibility .5s; }' +
+    '.rr-xmas-hide { opacity: 0; visibility: hidden; }' +
     '.rr-xmas canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }' +
     '.rr-lights { position: absolute; left: 0; right: 0; top: 0; height: 14px; z-index: 4; pointer-events: none; }' +
     '.rr-lights svg { position: absolute; left: 0; top: 0; width: 100%; height: 8px; }' +
