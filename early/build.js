@@ -33,7 +33,9 @@ const W = (src.match(/var W = '([^']+)';/) || [])[1];
 if (!W) { throw new Error('rr-fluid width not found'); }
 const fluid = cssOf("if (document.getElementById('rr-fluid')) { return; }", 'var css =', ';\n  var style = document.createElement', { W });
 const spacing = cssOf("if (document.getElementById('rr-spacing')) { return; }", 'var css = ', ';\n', {});
-const XMAS = (src.match(/var XMAS_UNTIL = '(\d{4}-\d\d-\d\d)';/) || [])[1];
+/* the Christmas bar shows until the later of the gift reminder (XMAS_UNTIL) and the holiday hours (HOLIDAY_UNTIL) */
+const XMAS = [/var XMAS_UNTIL = '(\d{4}-\d\d-\d\d)';/, /var HOLIDAY_UNTIL = '(\d{4}-\d\d-\d\d)';/]
+  .map(re => (src.match(re) || [])[1]).filter(Boolean).sort().pop();
 if (!XMAS) { throw new Error('XMAS_UNTIL not found'); }
 const header = fs.readFileSync(path.join(__dirname, 'header.css'), 'utf8').trim();
 const min = s => s.replace(/\s*\n\s*/g, '\n').trim();

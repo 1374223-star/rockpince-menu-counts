@@ -2050,14 +2050,23 @@
 
   var FREE = 30000;
   var HOURS = { 1: [12, 18], 2: [12, 18], 3: [12, 18], 4: [12, 18], 5: [12, 18], 6: [10, 14] };  /* Sunday closed */
-  var CLOSED_DATES = ['2026-12-24', '2026-12-25', '2026-12-26', '2027-01-01'];  /* shop closed: no "MOST NYITVA" */
-  var XMAS_UNTIL = '2026-12-24';
+  /* shop closed on these dates: no "MOST NYITVA". Owner 2026-12-02: open 28-30 Dec at the usual hours, so the closed
+     stretches are 24-27 Dec (27 is a Sunday) and 31 Dec to 3 Jan (3 is a Sunday), open again Monday 4 Jan. */
+  var CLOSED_DATES = ['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-31', '2027-01-01', '2027-01-02'];
+  var XMAS_UNTIL = '2026-12-24';   /* the gift reminder in the Christmas bar */
   /* owner 2026-11-30: holiday opening hours, the two weekends before Christmas (Saturday 2 hours longer, Sunday open).
-     The open/closed chip uses them, and the Christmas bar shows HOLIDAY_HTML in turns until HOLIDAY_UNTIL.
-     Owner 2026-11-30: one line of dates and hours was "awfully confusing": a small heading, then one row per day. */
-  var EXTRA_HOURS = { '2026-12-12': [10, 16], '2026-12-13': [10, 14], '2026-12-19': [10, 16], '2026-12-20': [10, 14] };
-  var HOLIDAY_HTML = '<span class="rr-xmas-h">Ünnepi nyitvatartás</span><span class="rr-xmas-d">Szombat (dec. 12., 19.): 10-16</span> <span class="rr-xmas-d">Vasárnap (dec. 13., 20.): 10-14</span>';
-  var HOLIDAY_UNTIL = '2026-12-20';
+     Owner 2026-12-02: "each sunday is 2 hours longer", so all four days are 10-16.
+     The open/closed chip uses them, and the Christmas bar shows the holiday rows in turns until HOLIDAY_UNTIL.
+     Owner 2026-11-30: one line of dates and hours was "awfully confusing": a small heading, then one row per stretch.
+     Each row leaves the bar the day after its last date. */
+  var EXTRA_HOURS = { '2026-12-12': [10, 16], '2026-12-13': [10, 16], '2026-12-19': [10, 16], '2026-12-20': [10, 16] };
+  var HOLIDAY_ROWS = [['2026-12-20', 'Dec. 12-13., 19-20.: 10-16'], ['2026-12-27', 'Dec. 24-27.: zárva'],
+                      ['2026-12-30', 'Dec. 28-30.: 12-18'], ['2027-01-03', 'Dec. 31.-jan. 3.: zárva']];
+  var HOLIDAY_UNTIL = '2027-01-03';   /* also the bar's last day: early_head.html holds its place until then */
+  function holidayHtml(today) {
+    return '<span class="rr-xmas-h">Ünnepi nyitvatartás</span>' + HOLIDAY_ROWS.filter(function (r) { return today <= r[0]; })
+      .map(function (r) { return '<span class="rr-xmas-d">' + r[1] + '</span>'; }).join(' ');
+  }
   function hoursOn(ymd, dow) { return EXTRA_HOURS[ymd] || (CLOSED_DATES.indexOf(ymd) >= 0 ? null : HOURS[dow]); }
   function addDays(ymd, k) {
     return new Date(Date.UTC(+ymd.slice(0, 4), +ymd.slice(5, 7) - 1, +ymd.slice(8, 10)) + k * 864e5).toISOString().slice(0, 10);
@@ -2656,15 +2665,16 @@
 
   /* ---------- 13 christmas bar ---------- */
   function xmasBar() {
-    if (budapestNow().ymd > XMAS_UNTIL || document.querySelector('.rr-xmas')) { return; }
+    var today = budapestNow().ymd;
+    if ((today > XMAS_UNTIL && today > HOLIDAY_UNTIL) || document.querySelector('.rr-xmas')) { return; }
     var head = document.querySelector('.header');
     if (!head) { return; }
-    /* owner 2026-11-14: this text only, in caps (the .rr-xmas style is uppercase). Owner 2026-11-30: until 20 Dec it
-       takes turns with the holiday opening hours every 5 s. Both messages sit in one grid cell, so the bar keeps the
-       height of the longer one and nothing below it moves. */
-    var msgs = ['Rendeld meg időben az ajándékokat, hogy karácsonyra megérkezzenek!'];
-    var links = ['/ajandekkereso'], labels = ['Ajándékkereső'];
-    if (budapestNow().ymd <= HOLIDAY_UNTIL) { msgs.push(HOLIDAY_HTML); links.push('/uzletunk'); labels.push('Ünnepi nyitvatartás'); }
+    /* owner 2026-11-14: this text only, in caps (the .rr-xmas style is uppercase). Owner 2026-11-30: it takes turns
+       with the holiday opening hours every 5 s. Both messages sit in one grid cell, so the bar keeps the height of the
+       longer one and nothing below it moves. After 24 Dec only the opening hours stay, until 3 Jan (owner 2026-12-02). */
+    var msgs = [], links = [], labels = [];
+    if (today <= XMAS_UNTIL) { msgs.push('Rendeld meg időben az ajándékokat, hogy karácsonyra megérkezzenek!'); links.push('/ajandekkereso'); labels.push('Ajándékkereső'); }
+    if (today <= HOLIDAY_UNTIL) { msgs.push(holidayHtml(today)); links.push('/uzletunk'); labels.push('Ünnepi nyitvatartás'); }
     var bar = el('div', 'rr-xmas', '<span class="rr-xmas-text rr-xmas-msgs">' + msgs.map(function (m, i) {
       return '<span class="rr-xmas-m' + (i ? ' rr-xmas-hide' : '') + '">' + m + '</span>';
     }).join('') + '</span>');
