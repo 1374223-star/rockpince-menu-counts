@@ -6293,21 +6293,34 @@
     after.parentNode.insertBefore(c, after.nextSibling);
     return c;
   }
-  function fit(li) {
-    li.style.display = '';
+  /* the row is packed to the right: an extra link pushes the phone / email pills off the left edge (1200-1440 px seen
+     2026-12-03), so it stays only when everything else keeps its place */
+  function minLeft(bar) {
+    var m = 1e9;
+    [].forEach.call(bar.querySelectorAll('a,img,svg,button'), function (x) {
+      if (!x.offsetParent) { return; }
+      var r = x.getBoundingClientRect();
+      if (r.width && r.left < m) { m = r.left; }
+    });
+    return m;
+  }
+  /* not fitting = taken out of the list, not hidden: a hidden last item still gives Hűségprogram the in-between margin
+     (9 px shift seen 2026-12-03) */
+  function fit(li, after, bar) {
+    if (li.parentNode) { li.parentNode.removeChild(li); }
+    var base = minLeft(bar);
+    after.parentNode.insertBefore(li, after.nextSibling);
     var ul = li.parentNode, items = [].filter.call(ul.children, function (x) { return x.offsetParent; });
-    var chip = document.querySelector('.rr-open');
-    var wraps = items.some(function (x) { return x.offsetTop !== items[0].offsetTop; });
-    var hits = chip && chip.offsetParent && chip.getBoundingClientRect().right + 10 > ul.getBoundingClientRect().left;
-    if (wraps || hits || li.getBoundingClientRect().right > document.documentElement.clientWidth) { li.style.display = 'none'; }
+    var wraps = items.some(function (x) { return x.offsetTop !== items[0].offsetTop; }), now = minLeft(bar);
+    if (wraps || now < base - 1 || now < 0 || li.getBoundingClientRect().right > document.documentElement.clientWidth) { ul.removeChild(li); }
   }
   function top() {
     if (document.querySelector('.headermenu-list a.rr-ugc-nav')) { return; }
     var nav = document.querySelector('.headermenu-list a.nav-link[href*="husegprogram"]'), item = nav && nav.closest('li');
     if (!item) { return; }
-    var li = add(nav, item), t = 0;
-    fit(li);
-    window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(function () { fit(li); }, 250); });
+    var bar = item.closest('.header-top-row') || item.parentNode.parentNode, li = add(nav, item), t = 0;
+    fit(li, item, bar);
+    window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(function () { fit(li, item, bar); }, 250); });
   }
   function phone(tries) {
     var nav = document.querySelector('#js-mobile-nav a.mm-listitem__text[href*="husegprogram"]'), item = nav && nav.closest('li');
