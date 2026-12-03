@@ -7752,3 +7752,76 @@
     new MutationObserver(function () { clearTimeout(bt); bt = setTimeout(later, 200); }).observe(document.body, { childList: true });
   }
 })();
+
+/* Click counters (owner 2026-12-03 "Yes, add them"): GA4 events for the home slider, the concert tiles and the Mjölnir
+   button, which sent nothing before. rr_camp = what (banner / gig / mjolnir), rr_group = which one (the slide's alt
+   text, the tile's band key, or where the hammer sat: desktop / phone_home / phone); both are registered GA4
+   dimensions. Events: rr_banner_view + rr_banner_click, rr_gig_view + rr_gig_click, rr_mjolnir. A view counts once
+   per slide or tile per page view, only while it is at least half on screen in a visible tab, so clicks can be set
+   against how often each was seen. No CSS, no classes, nothing per frame: one capturing click listener, a class
+   MutationObserver on the slider (it changes every 16 s) and IntersectionObservers.
+   Read: site-changes/2026-12-03_click_counters/read_clicks.py */
+(function () {
+  'use strict';
+  if (window.__rrClickCount) { return; }
+  window.__rrClickCount = true;
+  function send(ev, camp, group) {
+    try { if (window.gtag) { window.gtag('event', ev, { rr_camp: camp, rr_group: String(group || '?').slice(0, 90) }); } } catch (e) { /* */ }
+  }
+  function slideName(s) {
+    var im = s && s.querySelector('img'), a = s && s.querySelector('a[href]');
+    return (im && (im.getAttribute('alt') || '').trim()) || (a && a.getAttribute('href')) || '?';
+  }
+  function gigName(el) {
+    var m = /(?:^|\s)g-([a-z0-9_-]+)/.exec((el && el.className) || '');
+    return m ? m[1] : '?';
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) { return; }
+    var a = t.closest('#main-carousel a.splide__link');
+    if (a) { send('rr_banner_click', 'banner', slideName(a.closest('.splide__slide'))); return; }
+    var g = t.closest('.rr-gig a');
+    if (g) { send('rr_gig_click', 'gig', gigName(g.closest('.rr-gig'))); return; }
+    var mj = t.closest('.rr-mj');
+    if (mj) { send('rr_mjolnir', 'mjolnir', /(^|\s)slot(\s|$)/.test(mj.className) ? 'phone_home' : /(^|\s)ph(\s|$)/.test(mj.className) ? 'phone' : 'desktop'); }
+  }, true);
+
+  var body = document.body || document.documentElement;
+  if (!(/home-body/.test(body.className) || location.pathname === '/') || !window.IntersectionObserver) { return; }
+
+  function watchSlider() {
+    var root = document.getElementById('main-carousel');
+    if (!root) { return false; }
+    var seen = {}, onScreen = false;
+    function check() {
+      if (!onScreen || document.visibilityState === 'hidden') { return; }
+      var s = root.querySelector('.splide__slide.is-active');
+      if (!s) { return; }
+      var n = slideName(s);
+      if (!seen[n]) { seen[n] = 1; send('rr_banner_view', 'banner', n); }
+    }
+    new IntersectionObserver(function (en) { onScreen = en[en.length - 1].isIntersecting; check(); }, { threshold: 0.5 }).observe(root);
+    if (window.MutationObserver) { new MutationObserver(check).observe(root, { subtree: true, attributes: true, attributeFilter: ['class'] }); }
+    document.addEventListener('visibilitychange', check);
+    return true;
+  }
+  function watchGigs() {
+    var tiles = document.querySelectorAll('.rr-gig');
+    if (!tiles.length) { return false; }
+    var io = new IntersectionObserver(function (en) {
+      en.forEach(function (x) {
+        if (x.isIntersecting && document.visibilityState !== 'hidden') { io.unobserve(x.target); send('rr_gig_view', 'gig', gigName(x.target)); }
+      });
+    }, { threshold: 0.5 });
+    [].forEach.call(tiles, function (t) { io.observe(t); });
+    return true;
+  }
+  var tries = 0, sOk = false, gOk = false;
+  (function wait() {
+    sOk = sOk || watchSlider();
+    gOk = gOk || watchGigs();
+    if ((!sOk || !gOk) && tries++ < 30) { setTimeout(wait, 500); }
+  })();
+})();
