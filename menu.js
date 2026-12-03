@@ -5968,12 +5968,18 @@
    rockoff-upload/src/photos/publish_photos.py from the approved rows of the order tracker's VÁSÁRLÓI FOTÓK tab).
    The "Vásárlóink fotói" information page (/vasarloink-fotoi, informationid_103): with ?t=<order token> from the
    review email, the upload form (posts to the Apps Script photo web app); always the gallery of every approved photo.
-   No per-frame effects; the JSON is fetched once, after load, only on these pages. */
+   No per-frame effects; the JSON is fetched once, after load, only on these pages.
+   Owner 2026-12-03 ("make the vásárlói pic upload more obvious and in your face"): every product page gets a red-framed
+   "Vetted már? Mutasd meg" box first in the slot (photos or not), the Hűségprogram page (informationid_72) gets one above
+   "Így működik", and /vasarloink-fotoi without a link asks for the order number + email (photo web app a=find, deploy
+   @55) and then shows the same upload form. ?p=<product id> preselects that product, ?o= fills the order number. The
+   menu link "Fotó feltöltés" is the next block. */
 (function () {
   'use strict';
   var cls = document.body ? document.body.className : '';
   var onProduct = /product-page-body/.test(cls), onPage = /\binformationid_103\b/.test(cls);
-  if (window.__rrPhotos || (!onProduct && !onPage)) { return; }
+  var onLoyalty = /\binformationid_72\b|\bloyalty-program-page\b/.test(cls);
+  if (window.__rrPhotos || (!onProduct && !onPage && !onLoyalty)) { return; }
   window.__rrPhotos = true;
   var BASE = 'https://1374223-star.github.io/rockpince-menu-counts/assets/photos/';
   var APP = 'https://script.google.com/macros/s/AKfycbyZxl9EjPVUhT8_JxnLLPP6aswr6g62pXVs3MqyfdTOLYV3kC3UxfUy84emPbJ8sp34tw/exec';
@@ -6012,8 +6018,34 @@
     '.rr-ugc-prev{max-width:220px;max-height:220px;border-radius:8px;display:none;margin:8px 0}' +
     '.rr-ugc-lb{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:100000;display:flex;align-items:center;justify-content:center;flex-direction:column;cursor:zoom-out;padding:20px}' +
     '.rr-ugc-lb img{max-width:100%;max-height:85vh;border-radius:8px}.rr-ugc-lb div{color:#fff;margin-top:10px;text-align:center}' +
-    '@media (max-width:767px){.rr-ugc-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.rr-ugc-thumb,.rr-ugc-thumb img{width:120px}.rr-ugc-thumb img{height:120px}}';
+    '@media (max-width:767px){.rr-ugc-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.rr-ugc-thumb,.rr-ugc-thumb img{width:120px}.rr-ugc-thumb img{height:120px}}' +
+    '.rr-ugc-cta{display:flex;align-items:center;gap:18px;border:2px solid #e52421;border-radius:12px;background:#06243b;padding:16px 20px;margin:16px 0 26px;color:#c9d8e6}' +
+    '.rr-ugc-cta svg{flex:0 0 46px;width:46px;height:46px;fill:none;stroke:#fff;stroke-width:1.6;stroke-linejoin:round}' +
+    '.rr-ugc-cta b{display:block;color:#fff;font-size:18px;line-height:1.3;margin-bottom:3px}.rr-ugc-cta span{display:block;font-size:14px;line-height:1.5}' +
+    '.rr-ugc-cta em{font-style:normal;font-weight:700;color:#fff}' +
+    '.rr-ugc-cta a.rr-ugc-go{flex:0 0 auto;margin-left:auto;background:#e52421;color:#fff!important;border-radius:6px;padding:13px 22px;font-weight:700;letter-spacing:1px;text-transform:uppercase;text-decoration:none!important;white-space:nowrap}' +
+    '.rr-ugc-cta a.rr-ugc-go:hover{background:#c81d1a}' +
+    '@media (max-width:767px){.rr-ugc-cta{flex-wrap:wrap;gap:12px;padding:14px 16px}.rr-ugc-cta svg{flex-basis:38px;width:38px;height:38px}.rr-ugc-cta>div{flex:1 1 200px}.rr-ugc-cta a.rr-ugc-go{margin-left:0;width:100%;text-align:center}}' +
+    '.rr-ugc-find{border:2px solid #e52421}.rr-ugc-find label{display:block;margin:12px 0;color:#fff;font-weight:600;cursor:default}' +
+    '.rr-ugc-find input{display:block;width:100%;max-width:380px;margin-top:6px;border-radius:6px;border:1px solid #3a7aa6;background:#000c1a;color:#fff;padding:10px 12px;font-size:16px}' +
+    '.rr-ugc-pts{font:700 24px/1.25 Georgia,Times New Roman,serif;color:#fff;margin:0 0 10px}.rr-ugc-small{font-size:13px;color:#9fb3c6;margin:14px 0 0}';
   (document.head || document.documentElement).appendChild(style);
+
+  var CAM = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h2l1.6-2h5.8l1.6 2h2A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="4"/></svg>';
+  function param(k) { var m = new RegExp('[?&]' + k + '=([^&#]+)').exec(location.search); return m ? decodeURIComponent(m[1]) : ''; }
+  function ga(name, where) { try { if (window.gtag) { window.gtag('event', name, { rr_where: where }); } } catch (e) { /* */ } }
+  /* the red-framed "show your photo" box: product pages (pid, price) and the Hűségprogram page */
+  function cta(pid, price, where) {
+    var pts = !(price > 0 && price < 5000), d = document.createElement('div');
+    d.className = 'rr-ugc-cta';
+    d.innerHTML = CAM + '<div><b>' + (where === 'loyalty' ? 'Pontot gyűjtenél? Mutasd meg, hogy áll rajtad!' : 'Vetted már? Mutasd meg, hogy áll rajtad!') + '</b><span>' +
+      (where === 'loyalty' ? 'Tölts fel egy fotót arról, amit nálunk vettél: minden jóváhagyott fotóért <em>250 hűségpont</em> jár (5&nbsp;000 Ft feletti termékeknél, termékenként egyszer).' :
+        pts ? 'Tölts fel egy fotót, és <em>250 hűségpontot</em> kapsz érte. A jóváhagyott fotó ide, a termék oldalára is felkerül.' :
+        'Tölts fel egy fotót, és a jóváhagyás után ide, a termék oldalára is felkerül.') + '</span></div>' +
+      '<a class="rr-ugc-go" href="' + PAGE + (pid ? '?p=' + encodeURIComponent(pid) : '') + '#feltoltes">Fotó feltöltése</a>';
+    d.querySelector('a').addEventListener('click', function () { ga('rr_photo_cta', where); });
+    return d;
+  }
 
   function lightbox(p) {
     var lb = document.createElement('div');
@@ -6127,10 +6159,14 @@
     getJSON(APP + '?rr=photo&a=order&t=' + encodeURIComponent(token), function (o) {
       if (!o || !o.ok) { box.innerHTML = '<p>' + ERR[(o && o.error) || 'server'] + '</p>'; return; }
       if (o.used >= o.max) { box.innerHTML = '<p>' + ERR.limit + '</p>'; return; }
+      var want = param('p'), pick0 = 0;
+      o.products.forEach(function (p, i) { if (want && p.id === want) { pick0 = i; } });   /* ?p= from a product page box */
       var opts = o.products.map(function (p, i) {
-        return '<label><input type="radio" name="rr-ugc-p" value="' + esc(p.id) + '"' + (i === 0 ? ' checked' : '') + '> ' + esc(p.name) + '</label>';
+        return '<label><input type="radio" name="rr-ugc-p" value="' + esc(p.id) + '"' + (i === pick0 ? ' checked' : '') + '> ' + esc(p.name) + '</label>';
       }).join('');
       box.innerHTML = '<h2>' + (o.first ? 'Szia ' + esc(o.first) + '! ' : '') + 'Mutasd meg a fotódat!</h2>' +
+        '<p class="rr-ugc-pts">+250 hűségpont minden jóváhagyott fotóért</p>' +
+        '<p class="rr-ugc-small" style="margin:-4px 0 14px">5&nbsp;000 Ft feletti termékeknél, termékenként egyszer, a ragnarock.hu fiókodba.</p>' +
         '<p>Melyik termékről készült a fotó?</p>' + opts +
         '<p style="margin-top:14px">Fotó (rajtad, nálad otthon, a koncerten, bárhol):</p>' +
         '<input type="file" accept="image/*" class="rr-ugc-file"><img class="rr-ugc-prev" alt="">' +
@@ -6177,21 +6213,109 @@
     });
   }
 
+  /* ---------- no link: order number + email -> the order's upload token (owner 2026-12-03) ---------- */
+  var FIND_ERR = {
+    find_input: 'Add meg a rendelésszámot (csak a számot) és az email címet, amellyel rendeltél.',
+    find_none: 'Ezzel a rendelésszámmal és email címmel nem találunk rendelést. Nézd meg a rendelés visszaigazoló levelében, vagy írj az info@ragnarock.hu címre.',
+    find_limit: 'Túl sok próbálkozás. Próbáld újra pár óra múlva, vagy írj az info@ragnarock.hu címre, és segítünk.'
+  };
+  function finder(root) {
+    var box = document.createElement('div');
+    box.className = 'rr-ugc-box rr-ugc-find';
+    box.id = 'feltoltes';
+    box.innerHTML = '<h2>Töltsd fel a fotódat!</h2><p class="rr-ugc-pts">+250 hűségpont minden jóváhagyott fotóért</p>' +
+      '<p>Add meg a rendelésszámodat és az email címet, amellyel rendeltél. A rendelésszámot a rendelés visszaigazoló levelében és a fiókodban, a Rendeléseim között találod.</p>' +
+      '<label>Rendelésszám<input type="text" inputmode="numeric" autocomplete="off" class="rr-ugc-o" placeholder="például 125779"></label>' +
+      '<label>Email cím<input type="email" autocomplete="email" class="rr-ugc-e" placeholder="amellyel rendeltél"></label>' +
+      '<button type="button" class="rr-ugc-btn">Tovább a feltöltéshez</button><div class="rr-ugc-msg"></div>' +
+      '<p class="rr-ugc-small">A pont 5&nbsp;000 Ft feletti termékeknél jár, termékenként egyszer, és a ragnarock.hu fiókodba írjuk jóvá.</p>';
+    root.appendChild(box);
+    var oIn = box.querySelector('.rr-ugc-o'), eIn = box.querySelector('.rr-ugc-e'), btn = box.querySelector('.rr-ugc-btn'), msg = box.querySelector('.rr-ugc-msg');
+    oIn.value = param('o').replace(/\D/g, '');
+    function go() {
+      var o = oIn.value.replace(/\D/g, ''), e = eIn.value.trim();
+      if (!o || e.indexOf('@') < 1) { msg.textContent = FIND_ERR.find_input; return; }
+      btn.disabled = true; msg.textContent = 'Keresés...';
+      getJSON(APP + '?rr=photo&a=find&o=' + encodeURIComponent(o) + '&e=' + encodeURIComponent(e), function (r) {
+        btn.disabled = false;
+        if (!r || !r.ok || !r.t) { msg.textContent = FIND_ERR[(r && r.error) || ''] || ERR.server; ga('rr_photo_find', (r && r.error) || 'server'); return; }
+        ga('rr_photo_find', 'ok');
+        var p = param('p');
+        try { history.replaceState(null, '', PAGE + '?t=' + encodeURIComponent(r.t) + (p ? '&p=' + encodeURIComponent(p) : '')); } catch (x) { /* old browser */ }
+        box.remove();
+        form(root, r.t);
+      });
+    }
+    btn.addEventListener('click', go);
+    [oIn, eIn].forEach(function (i) { i.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); go(); } }); });
+    if (location.hash === '#feltoltes') { setTimeout(function () { box.scrollIntoView({ block: 'start' }); window.scrollBy(0, -130); }, 300); }
+  }
+
   function run() {
     if (onPage) {
       var root = document.getElementById('rr-photos');
       if (!root) { return; }
-      var t = (location.search.match(/[?&]t=([^&#]+)/) || [])[1];
+      var t = param('t');
       var formRoot = document.createElement('div'), galRoot = document.createElement('div');
       root.appendChild(formRoot); root.appendChild(galRoot);
-      if (t) { form(formRoot, decodeURIComponent(t)); }
+      if (t) { form(formRoot, t); } else { finder(formRoot); }
       getJSON(BASE + 'photos.json', function (j) { gallery(galRoot, j && j.photos); });
       return;
     }
-    slot();   /* reviews move up at once; the photos follow when the JSON arrives */
+    if (onLoyalty) {
+      var h2 = document.querySelector('.information-page h2') || document.querySelector('main h2');
+      if (h2 && !document.querySelector('.rr-ugc-cta')) { h2.parentNode.insertBefore(cta('', 0, 'loyalty'), h2); }
+      return;
+    }
+    var holder = slot();   /* reviews move up at once; the photo box at once too (no jump later); the photos follow when the JSON arrives */
+    var pid = (document.querySelector('form#product input[name="product_id"]') || {}).value || '';
+    var price = Number((document.querySelector('[itemprop="price"]') || {}).content) || 0;
+    if (holder && !holder.querySelector('.rr-ugc-cta')) { holder.insertBefore(cta(pid, price, 'product'), holder.firstChild); }
     getJSON(BASE + 'photos.json', function (j) { strip(j && j.photos); });
   }
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', run); } else { run(); }
+})();
+
+/* "Fotó feltöltés" menu link (owner 2026-12-03, customer photo upload made obvious): in the top menu row right after
+   Hűségprogram, and in the phone menu after Hűségprogram. Desktop: it shows only where the row has room (no second
+   line, no overlap with the open/closed chip), checked once after the other added links are in and again on resize
+   (debounced), never per frame. */
+(function () {
+  'use strict';
+  if (window.__rrPhotoNav) { return; }
+  window.__rrPhotoNav = true;
+  var HREF = '/vasarloink-fotoi#feltoltes';
+  function add(nav, after) {
+    var c = after.cloneNode(false), a = nav.cloneNode(false);
+    c.removeAttribute('id'); a.removeAttribute('id'); a.removeAttribute('title');
+    a.setAttribute('href', HREF); a.textContent = 'Fotó feltöltés'; a.className = (a.className + ' rr-ugc-nav').trim();
+    c.appendChild(a);
+    after.parentNode.insertBefore(c, after.nextSibling);
+    return c;
+  }
+  function fit(li) {
+    li.style.display = '';
+    var ul = li.parentNode, items = [].filter.call(ul.children, function (x) { return x.offsetParent; });
+    var chip = document.querySelector('.rr-open');
+    var wraps = items.some(function (x) { return x.offsetTop !== items[0].offsetTop; });
+    var hits = chip && chip.offsetParent && chip.getBoundingClientRect().right + 10 > ul.getBoundingClientRect().left;
+    if (wraps || hits || li.getBoundingClientRect().right > document.documentElement.clientWidth) { li.style.display = 'none'; }
+  }
+  function top() {
+    if (document.querySelector('.headermenu-list a.rr-ugc-nav')) { return; }
+    var nav = document.querySelector('.headermenu-list a.nav-link[href*="husegprogram"]'), item = nav && nav.closest('li');
+    if (!item) { return; }
+    var li = add(nav, item), t = 0;
+    fit(li);
+    window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(function () { fit(li); }, 250); });
+  }
+  function phone(tries) {
+    var nav = document.querySelector('#js-mobile-nav a.mm-listitem__text[href*="husegprogram"]'), item = nav && nav.closest('li');
+    if (!item) { if (tries > 0) { setTimeout(function () { phone(tries - 1); }, 700); } return; }
+    if (!document.querySelector('#js-mobile-nav a.rr-ugc-nav')) { add(nav, item); }
+  }
+  function go() { setTimeout(top, 60); phone(12); }
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', go); } else { go(); }
 })();
 
 /* Hűségszintek (owner 2026-11-17: Bronz / Ezüst 30 000 / Arany 60 000 / Gyémánt 90 000 Ft in 12 months -> 3 / 5 / 7 / 9%
