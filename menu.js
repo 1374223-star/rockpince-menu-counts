@@ -3804,7 +3804,7 @@
     }
     if (!row.querySelector('.rr-mailtop')) {
       var a = document.createElement('a');
-      a.className = 'rr-mailtop'; a.href = 'mailto:' + EMAIL; a.title = 'Írj nekünk e-mailt';
+      a.className = 'rr-mailtop'; a.href = 'mailto:' + EMAIL; a.title = 'Írj nekünk: ' + EMAIL;
       a.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#9fd6f7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
         '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></svg><span>' + EMAIL + '</span>';
       var social = row.querySelector('.rr-social-top'), list = row.querySelector('.headermenu-list');
@@ -4676,6 +4676,11 @@
       '.rr-phonetop svg{width:16px;height:16px;flex:none}' +
     '}' +
     '@media (max-width:1199px){.rr-phonetop{display:none!important}}' +
+    /* 2026-12-03: the row needs about 1460 px (1390 px at 1200-1279, smaller links) and ran off the left edge below
+       1536 px (phone pill at -162 px at 1200, -70 at 1366, 4 at 1440). There the pills shrink to round icons (the text
+       shows on hover): the e-mail pill up to 1535 px, the phone pill too up to 1365 px. */
+    '@media (min-width:1200px) and (max-width:1535px){.rr-tl .rr-mailtop{width:34px;height:34px;padding:0!important;justify-content:center;border-radius:17px}.rr-tl .rr-mailtop span{display:none}}' +
+    '@media (min-width:1200px) and (max-width:1365px){.rr-tl .rr-phonetop{width:34px;height:34px;padding:0!important;justify-content:center;border-radius:17px}.rr-tl .rr-phonetop span{display:none}}' +
     '.rr-loc .rr-open{align-self:flex-start;margin:0!important}';
   function build() {
     var row = document.querySelector('.header-top-row');
@@ -4686,7 +4691,7 @@
     }
     if (!row.querySelector('.rr-tl')) {
       var tl = document.createElement('div'); tl.className = 'rr-tl';
-      var ph = document.createElement('a'); ph.className = 'rr-phonetop'; ph.href = 'tel:' + PHONE; ph.title = 'Hívj minket';
+      var ph = document.createElement('a'); ph.className = 'rr-phonetop'; ph.href = 'tel:' + PHONE; ph.title = 'Hívj minket: ' + PHONE_TXT;
       ph.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#9fd6f7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
         '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>' +
         '<span>' + PHONE_TXT + '</span>';
