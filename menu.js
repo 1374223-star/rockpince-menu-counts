@@ -6733,7 +6733,90 @@
 })();
 
 
-/* Méretcsere (owner 2026-11-17: "a 4th button that says MÉRETCSERE, GLS cserecsomag 1500 Ft, csak címre, make a fitting
+/* Külföldi minimum rendelés (owner 2026-12-03: "minimum order outside of hungary is 19990 huf"). The EU zone shipping
+   lanes start at a 19 990 Ft cart (Shoprenter cartMinimumGross), so a smaller basket going abroad gets no GLS option
+   and the checkout says nothing. This box says why, in Hungarian and English, with the missing amount and a link back
+   to the basket: checkout steps 1-2 only, once the delivery country is not Hungary and the products total (after a
+   coupon) is under the minimum. Reads the checkout's Vuex store; no per-frame work. It sits after the loyalty box
+   (#rr-loy) and right before the step content, so the two blocks never move each other. Class rr-eumin.
+   Keep EUMIN equal to the lanes (site-changes/2026-12-03_eu_shipping_vat/eu_min_order.py). */
+(function () {
+  'use strict';
+  if (!/^\/checkout/.test(location.pathname) || window.__rrEuMin) { return; }
+  window.__rrEuMin = true;
+  var EUMIN = 19990, HU = '97', timer = 0, seen = false;
+  function ft(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' Ft'; }   /* never wraps */
+  function store() {
+    var root = document.querySelector('.checkout-app-container'), vm = root && root.__vue__;
+    return vm && vm.$store && vm.$store.state ? vm.$store : null;
+  }
+  function view() {   /* [key, html] or null */
+    var s = store(), st = s && s.state, co = st && st.checkout, route = (st && st.route && st.route.name) || '';
+    if (!co || (route !== 'customerdata' && route !== 'shippingmethod')) { return null; }
+    var a = co.shippingAddress || {}, pa = co.paymentAddress || {};
+    var c = String(a.country_id || pa.country_id || '');
+    if (!c || c === HU) { return null; }
+    var t = (st.cart && st.cart.totals) || [], sum = 0, i;
+    for (i = 0; i < t.length; i++) { if (t[i] && t[i].type === 'sub_total_with_tax') { sum = Number(t[i].value) || 0; } }
+    for (i = 0; i < t.length; i++) { if (t[i] && /coupon/i.test(String(t[i].type || ''))) { sum -= Math.abs(Number(t[i].value) || 0); } }
+    sum = Math.round(sum);
+    if (!sum || sum >= EUMIN) { return null; }
+    var miss = ft(EUMIN - sum);
+    return [c + '/' + sum, '<p><b>Külföldre legalább ' + ft(EUMIN) + ' értékű rendelést szállítunk.</b> A kosarad most ' + ft(sum) +
+      ', még <b>' + miss + '</b> hiányzik, utána választhatod a szállítást.</p>' +
+      '<p class="rr-eumin-en">We ship abroad for orders of ' + ft(EUMIN) + ' or more. Your basket is ' + ft(sum) +
+      ': add <b>' + miss + '</b> more to see the shipping options.</p>' +
+      '<p class="rr-eumin-a"><a href="/cart">Vissza a kosárhoz / Back to basket</a></p>'];
+  }
+  function anchor() {   /* the step content: first child after the logo / step bar / loyalty box */
+    var inner = document.querySelector('#app .checkout-app-left-inner'), k = inner ? inner.children : [];
+    for (var i = 0; i < k.length; i++) {
+      if (k[i].id !== 'rr-loy' && k[i].id !== 'rr-eumin' && !k[i].classList.contains('header') && !k[i].classList.contains('sr-only')) { return k[i]; }
+    }
+    return null;
+  }
+  function ensure() {
+    var v = view(), box = document.getElementById('rr-eumin'), a;
+    if (!v) { if (box && box.parentNode) { box.parentNode.removeChild(box); } return; }
+    a = anchor();
+    if (!a || !a.parentNode) { return; }
+    if (!box) { box = document.createElement('div'); box.id = 'rr-eumin'; box.className = 'rr-eumin'; box.setAttribute('role', 'alert'); }
+    if (box.getAttribute('data-k') !== v[0]) { box.setAttribute('data-k', v[0]); box.innerHTML = v[1]; }
+    if (box.nextElementSibling !== a) { a.parentNode.insertBefore(box, a); }
+    if (!seen) {
+      seen = true;
+      try { if (window.gtag) { window.gtag('event', 'rr_eumin_shown', { rr_eumin: v[0] }); } } catch (e) { /* */ }
+    }
+  }
+  function later() { clearTimeout(timer); timer = setTimeout(ensure, 300); }
+  var css = document.createElement('style');
+  css.id = 'rr-eumin-css';
+  css.textContent =
+    '.rr-eumin{background:#fff4f3;border:1px solid #f1c9c7;border-left:4px solid #e52421;border-radius:10px;padding:16px 20px;margin:0 0 16px;' +
+      'color:#1f3448;font-size:15px;line-height:1.55;text-align:left;text-transform:none;letter-spacing:normal}' +
+    '.rr-eumin p{margin:0;color:#1f3448;font-size:15px;line-height:1.55}.rr-eumin b{color:#0b2239;font-weight:700}' +
+    '.rr-eumin .rr-eumin-en{margin-top:8px;color:#4a5d70}' +
+    '.rr-eumin .rr-eumin-a{margin-top:12px}.rr-eumin a{color:#0b5e9c!important;font-weight:700;text-decoration:underline!important}' +
+    '.rr-eumin a:hover{color:#e52421!important}' +
+    '@media (min-width:992px){#app .rr-eumin{margin:26px 0 0}}';
+  (document.head || document.documentElement).appendChild(css);
+  function start() {
+    ensure();
+    var root = document.querySelector('#app') || document.body;
+    if (window.MutationObserver) { new MutationObserver(later).observe(root, { childList: true, subtree: true }); }
+    window.addEventListener('hashchange', later);
+    var tries = 0;
+    (function sub() {   /* store changes (country select) do not always touch the DOM above the form */
+      var s = store();
+      if (s && typeof s.subscribe === 'function') { s.subscribe(later); later(); return; }
+      if (tries++ < 60) { setTimeout(sub, 500); }
+    })();
+  }
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', start); } else { start(); }
+})();
+
+
+/* Méretcsere (owner 2026-11-17:"a 4th button that says MÉRETCSERE, GLS cserecsomag 1500 Ft, csak címre, make a fitting
    icon"): a fourth item in the theme's advantage boxes on the home page (.advantages-grid) and on product pages
    (.product-advantages-grid), same markup as the others, icon assets/icons/meretcsere.svg (T-shirt in swap arrows,
    site-changes/2026-11-17_meretcsere/make_icon.py). Desktop shows four columns, tablets two, phones keep one. */
