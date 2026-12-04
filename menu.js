@@ -7825,3 +7825,59 @@
     if ((!sOk || !gOk) && tries++ < 30) { setTimeout(wait, 500); }
   })();
 })();
+
+/* Alchemy / Nemesis Now Christmas notice (owner 2026-12-04: "display to every alchemy and nemesisnow product that it
+   might not arrive until christmas, for stock information call our number or visit the shop"). Product pages whose
+   brand (ShopRenter.product.brand: ALCHEMY, NEMESIS, Nemesis Now) starts with alchemy or nemesis get a box under the
+   price. Switches itself off on 25 December 2026 (Budapest date). */
+(function () {
+  'use strict';
+  if (window.__rrSupXmas) { return; }
+  window.__rrSupXmas = true;
+  var UNTIL = '2026-12-25';
+  var PHONE = '+36705882134', PHONE_TXT = '+36 70 588 2134';
+  var ADDR = '1146 Budapest, Dózsa György út 19.';
+  var MAPS = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Rockpince RagnaRock, Dózsa György út 19, 1146 Budapest');
+  var today = '';
+  try { today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Budapest', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); } catch (e) {}
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) { var d = new Date(); today = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  if (today >= UNTIL) { return; }
+  function brand() {
+    var p = window.ShopRenter && window.ShopRenter.product;
+    return p && p.brand ? String(p.brand) : '';
+  }
+  function put() {
+    if (!document.body || !/\bproduct-page-body\b/.test(document.body.className)) { return true; }
+    if (!/^\s*(alchemy|nemesis)/i.test(brand())) { return !!(window.ShopRenter && window.ShopRenter.product); }
+    var box = document.querySelector('.product-cart-box');
+    if (!box) { return false; }
+    if (box.querySelector('.rr-supxmas')) { return true; }
+    if (!document.getElementById('rr-supxmas-css')) {
+      var st = document.createElement('style');
+      st.id = 'rr-supxmas-css';
+      st.textContent = '.rr-supxmas{margin:12px 0 14px;padding:12px 14px 12px 14px;border:1px solid rgba(229,36,33,.55);border-left:4px solid #e52421;' +
+        'border-radius:6px;background:rgba(229,36,33,.10);color:#f2f2f2;font-size:14px;line-height:1.45;display:flex;gap:11px;align-items:flex-start}' +
+        '.rr-supxmas svg{flex:0 0 22px;margin-top:1px;color:#e52421}' +
+        '.rr-supxmas b{display:block;color:#fff;font-weight:800;margin:0 0 3px}' +
+        '.rr-supxmas a{color:#fff!important;font-weight:700;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}' +
+        '.rr-supxmas a:hover{color:#ff8a87!important}';
+      (document.head || document.documentElement).appendChild(st);
+    }
+    var n = document.createElement('div');
+    n.className = 'rr-supxmas';
+    n.setAttribute('role', 'note');
+    n.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" ' +
+      'stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v5.5l3.5 2"/></svg>' +
+      '<div><b>Lehet, hogy ez a termék nem érkezik meg karácsonyig.</b>' +
+      'Készletinformációért hívj minket a <a href="tel:' + PHONE + '">' + PHONE_TXT + '</a> számon, vagy nézz be a boltunkba: ' +
+      '<a href="' + MAPS + '" target="_blank" rel="noopener">' + ADDR + '</a></div>';
+    var price = box.querySelector('.product-page-price');
+    if (price && price.parentNode === box) { box.insertBefore(n, price.nextSibling); } else { box.insertBefore(n, box.firstChild); }
+    return true;
+  }
+  var tries = 0;
+  (function go() {
+    if (!put() && tries++ < 20) { setTimeout(go, 300); }
+  })();
+  window.addEventListener('load', function () { setTimeout(put, 800); });
+})();
