@@ -7840,12 +7840,18 @@
    remove it from phantom boots that are in stock"): shelf sizes per boot come from the owner's stock sheet through
    assets/xmas/phantom_shelf.json (nightly, rockoff-upload/src/brandit/phantom_shelf_web.py). On such a boot the box
    shows, under the size buttons, only while a picked size is not on the shelf.
+   Owner 2026-12-07: Fantasmagoria, Brandit, Tabassum and New Rock items get a GREEN box instead ("they WILL arrive
+   until christmas"), until 13 December 23:59 Budapest time; from 14 December they get the red box again. The brand is
+   ShopRenter.product.brand (Shoprenter manufacturer names: Brandit, Fantasmagoria, NEW ROCK, Tabassum). Discounted
+   items still get no box.
    Switches itself off on 25 December 2026 (Budapest date). */
 (function () {
   'use strict';
   if (window.__rrSupXmas) { return; }
   window.__rrSupXmas = true;
   var UNTIL = '2026-12-25';
+  var OK_UNTIL = '2026-12-14';   /* green box while the Budapest date is before this, i.e. through 13 Dec 23:59 */
+  var OK_BRANDS = /^(brandit|fantasmagoria|new rock|tabassum)$/i;
   var PHONE = '+36705882134', PHONE_TXT = '+36 70 588 2134';
   var ADDR = '1146 Budapest, Dózsa György út 19.';
   var MAPS = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Rockpince RagnaRock, Dózsa György út 19, 1146 Budapest');
@@ -7870,8 +7876,23 @@
       '.rr-supxmas a.rr-supxmas-tel,.rr-supxmas .rr-supxmas-hrs{white-space:nowrap}' +
       /* 992-1199 px: the buy box is only about 150 px wide, so no icon, tighter padding, slightly smaller text */
       '@media (min-width:992px) and (max-width:1199px){.rr-supxmas{padding:10px 10px 10px 10px;font-size:13px}.rr-supxmas svg{display:none}}' +
-      '.rr-supxmas a:hover{color:#ff8a87!important}';
+      '.rr-supxmas a:hover{color:#ff8a87!important}' +
+      /* green "will arrive" variant (owner 2026-12-07) */
+      '.rr-supxmas.rr-supxmas--ok{border-color:rgba(46,170,90,.6);border-left-color:#2eaa5a;background:rgba(46,170,90,.12)}' +
+      '.rr-supxmas.rr-supxmas--ok svg{color:#3ccf72}' +
+      '.rr-supxmas.rr-supxmas--ok b{margin:0 0 2px}';
     (document.head || document.documentElement).appendChild(st);
+  }
+  function makeOk() {
+    css();
+    var n = document.createElement('div');
+    n.className = 'rr-supxmas rr-supxmas--ok';
+    n.setAttribute('role', 'note');
+    n.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
+      'stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M7.8 12.4l2.9 2.9 5.6-6"/></svg>' +
+      '<div class="rr-supxmas-t"><b>Ez a termék karácsonyig megérkezik!</b>' +
+      'Ha december 13-ig megrendeled, karácsony előtt nálad lesz.</div>';
+    return n;
   }
   function make(head) {
     css();
@@ -7932,6 +7953,12 @@
     if (!box || !p) { return false; }
     if (box.querySelector('.rr-supxmas')) { done = true; return true; }
     if (box.querySelector('.product-price--special')) { done = true; return true; }   /* discounted: no notice */
+    if (today < OK_UNTIL && OK_BRANDS.test(String(p.brand || '').trim())) {   /* green: will arrive by Christmas */
+      done = true;
+      var ok = makeOk(), pr = box.querySelector('.product-page-price');
+      if (pr && pr.parentNode === box) { box.insertBefore(ok, pr.nextSibling); } else { box.insertBefore(ok, box.firstChild); }
+      return true;
+    }
     var key = phantomKey(p);
     if (key && shelf === undefined) {
       shelf = null;
