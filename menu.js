@@ -7826,10 +7826,11 @@
   })();
 })();
 
-/* Alchemy / Nemesis Now Christmas notice (owner 2026-12-04: "display to every alchemy and nemesisnow product that it
-   might not arrive until christmas, for stock information call our number or visit the shop"). Product pages whose
-   brand (ShopRenter.product.brand: ALCHEMY, NEMESIS, Nemesis Now) starts with alchemy or nemesis get a box under the
-   price. Switches itself off on 25 December 2026 (Budapest date). */
+/* Christmas notice under the price. Owner 2026-12-04: Alchemy / Nemesis Now only ("display to every alchemy and
+   nemesisnow product that it might not arrive until christmas, for stock information call our number or visit the
+   shop"). Owner 2026-12-07: every product page ("all brands now need the warning that at this point it might not
+   arrive by christmas, order only if thats ok or call the number and ask about the stock or come into the shop").
+   Switches itself off on 25 December 2026 (Budapest date). */
 (function () {
   'use strict';
   if (window.__rrSupXmas) { return; }
@@ -7842,13 +7843,8 @@
   try { today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Budapest', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); } catch (e) {}
   if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) { var d = new Date(); today = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   if (today >= UNTIL) { return; }
-  function brand() {
-    var p = window.ShopRenter && window.ShopRenter.product;
-    return p && p.brand ? String(p.brand) : '';
-  }
   function put() {
     if (!document.body || !/\bproduct-page-body\b/.test(document.body.className)) { return true; }
-    if (!/^\s*(alchemy|nemesis)/i.test(brand())) { return !!(window.ShopRenter && window.ShopRenter.product); }
     var box = document.querySelector('.product-cart-box');
     if (!box) { return false; }
     if (box.querySelector('.rr-supxmas')) { return true; }
@@ -7874,8 +7870,8 @@
     n.setAttribute('role', 'note');
     n.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" ' +
       'stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v5.5l3.5 2"/></svg>' +
-      '<div class="rr-supxmas-t"><b>Lehet, hogy ez a termék nem érkezik meg karácsonyig.</b>' +
-      'Készlet&shy;információért hívj minket a <a class="rr-supxmas-tel" href="tel:' + PHONE + '">' + PHONE_TXT + '</a> számon, vagy nézz be a boltunkba: ' +
+      '<div class="rr-supxmas-t"><b>Lehet, hogy ez a termék már nem érkezik meg karácsonyig.</b>' +
+      'Csak akkor rendeld meg, ha ez így is jó neked. Készlet&shy;információért hívj minket a <a class="rr-supxmas-tel" href="tel:' + PHONE + '">' + PHONE_TXT + '</a> számon, vagy nézz be a boltunkba: ' +
       '<a href="' + MAPS + '" target="_blank" rel="noopener">' + ADDR.replace('1146 ', '1146&nbsp;').replace('út 19.', 'út&nbsp;19.') + '</a></div>';
     var price = box.querySelector('.product-page-price');
     if (price && price.parentNode === box) { box.insertBefore(n, price.nextSibling); } else { box.insertBefore(n, box.firstChild); }
