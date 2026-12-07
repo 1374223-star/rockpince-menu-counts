@@ -7875,7 +7875,7 @@
     n.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" ' +
       'stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v5.5l3.5 2"/></svg>' +
       '<div class="rr-supxmas-t"><b>' + head + '</b>' +
-      'Csak akkor rendeld meg, ha ez így is jó neked. Készlet&shy;információért hívj minket a <a class="rr-supxmas-tel" href="tel:' + PHONE + '">' + PHONE_TXT + '</a> számon (<span class="rr-supxmas-hrs">hétköznap 12:30-18:00</span>), vagy nézz be a boltunkba: ' +
+      'Csak akkor rendeld meg, ha ez így is jó neked. Készlet&shy;információért hívj minket a <a class="rr-supxmas-tel" href="tel:' + PHONE + '">' + PHONE_TXT + '</a> számon (hétköznap <span class="rr-supxmas-hrs">12:30-18:00</span>), vagy nézz be a boltunkba: ' +
       '<a href="' + MAPS + '" target="_blank" rel="noopener">' + ADDR.replace('1146 ', '1146&nbsp;').replace('út 19.', 'út&nbsp;19.') + '</a></div>';
     return n;
   }
