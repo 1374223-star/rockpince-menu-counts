@@ -142,7 +142,7 @@ UI = {   # exact texts (trimmed). Upper-case variants are added automatically.
 
  "Ajándéktárgyak": "Decor & Gifts", "Ruházat/Cipő": "Clothing / Shoes", "Kiegészítők/Ékszerek": "Accessories / Jewellery",
  "Újdonságok/Akciók": "New / Sale", "Mutass mást": "Show others", "Prémium minőség": "Premium quality",
- "A szállítás karácsonyig már nem biztos: ajándékért nézz be a boltunkba!": "Delivery by Christmas is no longer certain: come to our shop for gifts!",
+ "Már nem minden érkezik meg karácsonyig, készletinfóról érdeklődj a +36 70 588 2134 számon!": "Not everything will arrive by Christmas any more, ask about stock at +36 70 588 2134!",
  "Rólunk – RagnaRock webáruház": "About us – RagnaRock webshop", "Vasárnap": "Sunday", "Szombat": "Saturday", "Zárva": "Closed",
  "Webshopos rendelésedet itt ingyen átveheted.": "Pick up your webshop order here for free.",
  "Összes akciós termék": "All sale items", "Útvonaltervezés": "Directions", "Üzlet és átvevőhely": "Store & pickup point",

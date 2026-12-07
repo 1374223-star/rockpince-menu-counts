@@ -2673,8 +2673,13 @@
        with the holiday opening hours every 5 s. Both messages sit in one grid cell, so the bar keeps the height of the
        longer one and nothing below it moves. After 24 Dec only the opening hours stay, until 3 Jan (owner 2026-12-02). */
     var msgs = [], links = [], labels = [];
-    /* owner 2026-12-07 "Yes, reword it": orders may not arrive by Christmas any more, so the bar sends people to the shop */
-    if (today <= XMAS_UNTIL) { msgs.push('A szállítás karácsonyig már nem biztos: ajándékért nézz be a boltunkba!'); links.push('/uzletunk'); labels.push('Üzletünk'); }
+    /* owner 2026-12-07: "MINDEN MÁR NEM ÉRKEZIK MEG KARÁCSONYIG, KÉSZLETINFÓRÓL ÉRDEKLŐDJ A SZÁMON", written properly.
+       A tap calls the shop on phones (touch screens), desktops open the shop page. */
+    if (today <= XMAS_UNTIL) {
+      var touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      msgs.push('Már nem minden érkezik meg karácsonyig, készletinfóról érdeklődj a +36&nbsp;70&nbsp;588&nbsp;2134 számon!');
+      links.push(touch ? 'tel:+36705882134' : '/uzletunk'); labels.push(touch ? 'Hívj minket' : 'Üzletünk');
+    }
     if (today <= HOLIDAY_UNTIL) { msgs.push(holidayHtml(today)); links.push('/uzletunk'); labels.push('Ünnepi nyitvatartás'); }
     var bar = el('div', 'rr-xmas', '<span class="rr-xmas-text rr-xmas-msgs">' + msgs.map(function (m, i) {
       return '<span class="rr-xmas-m' + (i ? ' rr-xmas-hide' : '') + '">' + m + '</span>';
