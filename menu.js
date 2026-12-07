@@ -7829,7 +7829,11 @@
 /* Christmas notice under the price. Owner 2026-12-04: Alchemy / Nemesis Now only ("display to every alchemy and
    nemesisnow product that it might not arrive until christmas, for stock information call our number or visit the
    shop"). Owner 2026-12-07: every product page ("all brands now need the warning that at this point it might not
-   arrive by christmas, order only if thats ok or call the number and ask about the stock or come into the shop").
+   arrive by christmas, order only if thats ok or call the number and ask about the stock or come into the shop"),
+   but not on discounted products ("remove it from discount items") nor on Phantom boots we have on the shelf ("also
+   remove it from phantom boots that are in stock"): shelf sizes per boot come from the owner's stock sheet through
+   assets/xmas/phantom_shelf.json (nightly, rockoff-upload/src/brandit/phantom_shelf_web.py). On such a boot the box
+   shows, under the size buttons, only while a picked size is not on the shelf.
    Switches itself off on 25 December 2026 (Budapest date). */
 (function () {
   'use strict';
@@ -7839,40 +7843,102 @@
   var PHONE = '+36705882134', PHONE_TXT = '+36 70 588 2134';
   var ADDR = '1146 Budapest, Dózsa György út 19.';
   var MAPS = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Rockpince RagnaRock, Dózsa György út 19, 1146 Budapest');
+  var SHELF = 'https://1374223-star.github.io/rockpince-menu-counts/assets/xmas/phantom_shelf.json';
   var today = '';
   try { today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Budapest', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); } catch (e) {}
   if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) { var d = new Date(); today = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   if (today >= UNTIL) { return; }
-  function put() {
-    if (!document.body || !/\bproduct-page-body\b/.test(document.body.className)) { return true; }
-    var box = document.querySelector('.product-cart-box');
-    if (!box) { return false; }
-    if (box.querySelector('.rr-supxmas')) { return true; }
-    if (!document.getElementById('rr-supxmas-css')) {
-      var st = document.createElement('style');
-      st.id = 'rr-supxmas-css';
-      st.textContent = '.rr-supxmas{margin:12px 0 14px;padding:12px 14px 12px 14px;border:1px solid rgba(229,36,33,.55);border-left:4px solid #e52421;' +
-        'border-radius:6px;background:rgba(229,36,33,.10);color:#f2f2f2;font-size:14px;line-height:1.45;display:flex;gap:11px;align-items:flex-start;' +
-        'box-sizing:border-box;width:auto;max-width:100%;min-width:0;overflow:hidden}' +
-        '.rr-supxmas svg{flex:0 0 22px;width:22px;height:22px;margin-top:1px;color:#e52421}' +
-        /* 2026-12-04 owner "look buggy": the address was nowrap, so the text column grew past the box at some widths */
-        '.rr-supxmas .rr-supxmas-t{flex:1 1 0;min-width:0;overflow-wrap:break-word;white-space:normal}' +
-        '.rr-supxmas b{display:block;color:#fff;font-weight:800;margin:0 0 4px}' +
-        '.rr-supxmas a{color:#fff!important;font-weight:700;text-decoration:underline;text-underline-offset:2px}' +
-        '.rr-supxmas a.rr-supxmas-tel{white-space:nowrap}' +
-        /* 992-1199 px: the buy box is only about 150 px wide, so no icon, tighter padding, slightly smaller text */
-        '@media (min-width:992px) and (max-width:1199px){.rr-supxmas{padding:10px 10px 10px 10px;font-size:13px}.rr-supxmas svg{display:none}}' +
-        '.rr-supxmas a:hover{color:#ff8a87!important}';
-      (document.head || document.documentElement).appendChild(st);
-    }
+  var done = false, shelf;   /* shelf: undefined = not asked, null = loading, false = no data, object = loaded */
+  function css() {
+    if (document.getElementById('rr-supxmas-css')) { return; }
+    var st = document.createElement('style');
+    st.id = 'rr-supxmas-css';
+    st.textContent = '.rr-supxmas{margin:12px 0 14px;padding:12px 14px 12px 14px;border:1px solid rgba(229,36,33,.55);border-left:4px solid #e52421;' +
+      'border-radius:6px;background:rgba(229,36,33,.10);color:#f2f2f2;font-size:14px;line-height:1.45;display:flex;gap:11px;align-items:flex-start;' +
+      'box-sizing:border-box;width:auto;max-width:100%;min-width:0;overflow:hidden}' +
+      '.rr-supxmas svg{flex:0 0 22px;width:22px;height:22px;margin-top:1px;color:#e52421}' +
+      /* 2026-12-04 owner "look buggy": the address was nowrap, so the text column grew past the box at some widths */
+      '.rr-supxmas .rr-supxmas-t{flex:1 1 0;min-width:0;overflow-wrap:break-word;white-space:normal}' +
+      '.rr-supxmas b{display:block;color:#fff;font-weight:800;margin:0 0 4px}' +
+      '.rr-supxmas a{color:#fff!important;font-weight:700;text-decoration:underline;text-underline-offset:2px}' +
+      '.rr-supxmas a.rr-supxmas-tel,.rr-supxmas .rr-supxmas-hrs{white-space:nowrap}' +
+      /* 992-1199 px: the buy box is only about 150 px wide, so no icon, tighter padding, slightly smaller text */
+      '@media (min-width:992px) and (max-width:1199px){.rr-supxmas{padding:10px 10px 10px 10px;font-size:13px}.rr-supxmas svg{display:none}}' +
+      '.rr-supxmas a:hover{color:#ff8a87!important}';
+    (document.head || document.documentElement).appendChild(st);
+  }
+  function make(head) {
+    css();
     var n = document.createElement('div');
     n.className = 'rr-supxmas';
     n.setAttribute('role', 'note');
     n.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" ' +
       'stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v5.5l3.5 2"/></svg>' +
-      '<div class="rr-supxmas-t"><b>Lehet, hogy ez a termék már nem érkezik meg karácsonyig.</b>' +
-      'Csak akkor rendeld meg, ha ez így is jó neked. Készlet&shy;információért hívj minket a <a class="rr-supxmas-tel" href="tel:' + PHONE + '">' + PHONE_TXT + '</a> számon, vagy nézz be a boltunkba: ' +
+      '<div class="rr-supxmas-t"><b>' + head + '</b>' +
+      'Csak akkor rendeld meg, ha ez így is jó neked. Készlet&shy;információért hívj minket a <a class="rr-supxmas-tel" href="tel:' + PHONE + '">' + PHONE_TXT + '</a> számon (<span class="rr-supxmas-hrs">hétköznap 12:30-18:00</span>), vagy nézz be a boltunkba: ' +
       '<a href="' + MAPS + '" target="_blank" rel="noopener">' + ADDR.replace('1146 ', '1146&nbsp;').replace('út 19.', 'út&nbsp;19.') + '</a></div>';
+    return n;
+  }
+  /* Phantom boot: stock key = first two parts of the SKU (9002.2.8 -> 9002.2), the same key as the owner's sheet */
+  function phantomKey(p) {
+    if (!/phantom/i.test(String(p.name || ''))) { return ''; }
+    var s = String(p.sku || '').split('.');
+    return s.length >= 2 ? s[0] + '.' + s[1] : '';
+  }
+  function eu(label) { var m = /^\s*(\d{2})\b/.exec(label || ''); return m ? m[1] : (label || ''); }
+  function picked(box) {   /* EU sizes picked: the size buttons, or the shop's own dropdown where it is kept */
+    var out = [], b = box.querySelectorAll('.rr-psz button[aria-pressed="true"]');
+    for (var i = 0; i < b.length; i++) { out.push(eu(b[i].getAttribute('aria-label') || b[i].textContent)); }
+    if (!out.length) {
+      var sel = box.querySelector('.product-option__item select');
+      if (sel && sel.value && sel.selectedIndex >= 0) { out.push(eu(sel.options[sel.selectedIndex].text)); }
+    }
+    return out;
+  }
+  function phantom(box, sizes) {
+    var note = null, last = '';
+    function check() {
+      var off = picked(box).filter(function (s) { return sizes.indexOf(s) < 0; });
+      var head = !off.length ? '' : (off.length > 1 || picked(box).length > 1
+        ? 'A választott méretek közül nem mind van most a boltunkban, ezért lehet, hogy már nem érkeznek meg karácsonyig.'
+        : 'Ez a méret most nincs a boltunkban, ezért lehet, hogy már nem érkezik meg karácsonyig.');
+      if (head === last) { return; }
+      last = head;
+      if (note && note.parentNode) { note.parentNode.removeChild(note); }
+      note = null;
+      if (!head) { return; }
+      note = make(head);
+      var grp = box.querySelector('.rr-psz') || box.querySelector('.product-option__item select');
+      var item = grp && (grp.closest('.product-option__item') || grp);
+      var price = box.querySelector('.product-page-price');
+      if (item && item.parentNode) { item.parentNode.insertBefore(note, item.nextSibling); }
+      else if (price && price.parentNode === box) { box.insertBefore(note, price.nextSibling); }
+      else { box.insertBefore(note, box.firstChild); }
+    }
+    document.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('.rr-psz')) { setTimeout(check, 0); } }, true);
+    document.addEventListener('change', function () { setTimeout(check, 0); }, true);
+    check();
+  }
+  function put() {
+    if (done) { return true; }
+    if (!document.body || !/\bproduct-page-body\b/.test(document.body.className)) { return true; }
+    var box = document.querySelector('.product-cart-box'), p = window.ShopRenter && window.ShopRenter.product;
+    if (!box || !p) { return false; }
+    if (box.querySelector('.rr-supxmas')) { done = true; return true; }
+    if (box.querySelector('.product-price--special')) { done = true; return true; }   /* discounted: no notice */
+    var key = phantomKey(p);
+    if (key && shelf === undefined) {
+      shelf = null;
+      var fail = setTimeout(function () { if (shelf === null) { shelf = false; put(); } }, 4000);
+      fetch(SHELF + '?v=' + Math.floor(Date.now() / 6e5)).then(function (r) { return r.ok ? r.json() : false; })
+        .then(function (j) { clearTimeout(fail); if (shelf === null) { shelf = j || false; put(); } })
+        .catch(function () { clearTimeout(fail); if (shelf === null) { shelf = false; put(); } });
+      return true;
+    }
+    if (key && shelf === null) { return true; }   /* the shelf file is on its way; it calls put() again */
+    done = true;
+    if (key && shelf && shelf[key] && shelf[key].length) { phantom(box, shelf[key]); return true; }
+    var n = make('Lehet, hogy ez a termék már nem érkezik meg karácsonyig.');
     var price = box.querySelector('.product-page-price');
     if (price && price.parentNode === box) { box.insertBefore(n, price.nextSibling); } else { box.insertBefore(n, box.firstChild); }
     return true;
