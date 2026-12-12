@@ -7895,13 +7895,13 @@
   window.addEventListener('load', function () { setTimeout(put, 800); });
 })();
 /* Christmas notice under the price. Discounts and selected in-store Phantom sizes
-   get the green box through December 13, then no delivery promise. No brand overrides. */
+   get the green box through December 21, then no delivery promise. No brand overrides. */
 (function () {
   'use strict';
   if (window.__rrSupXmas) { return; }
   window.__rrSupXmas = true;
   var UNTIL = '2026-12-25';
-  var OK_UNTIL = '2026-12-14';   /* green box while the Budapest date is before this, i.e. through 13 Dec 23:59 */
+  var OK_UNTIL = '2026-12-22';   /* green box while the Budapest date is before this, i.e. through 21 Dec 23:59 */
   var PHONE = '+36705882134', PHONE_TXT = '+36 70 588 2134';
   var ADDR = '1146 Budapest, Dózsa György út 19.';
   var MAPS = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Rockpince RagnaRock, Dózsa György út 19, 1146 Budapest');
@@ -7941,7 +7941,7 @@
     n.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
       'stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M7.8 12.4l2.9 2.9 5.6-6"/></svg>' +
       '<div class="rr-supxmas-t"><b>Ez a termék karácsonyig megérkezik!</b>' +
-      'Ha december 13-ig megrendeled, karácsony előtt nálad lesz.</div>';
+      'Ha december 21-ig megrendeled, karácsony előtt nálad lesz.</div>';
     return n;
   }
   function make(head) {
