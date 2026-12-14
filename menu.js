@@ -3969,6 +3969,9 @@
   function build() {
     var main = document.getElementById('main-carousel'), thumbs = document.getElementById('thumbnail-carousel');
     if (!main || !thumbs) { return !!document.querySelector('.home-body') ? false : true; }
+    /* Use the same link class as all the other slides. The extra theme marker leaves the lead Steady's link invisible in Brave. */
+    var bootsLink = main.querySelector('.splide__slide:first-child > a.first-banner[href$="/steady-20628"]');
+    if (bootsLink) { bootsLink.classList.remove('first-banner'); }
     if (main.querySelector('.rr-bn-arrows')) { return true; }
     var s = document.createElement('style'); s.id = 'rr-bn-arrows'; s.appendChild(document.createTextNode(css)); document.head.appendChild(s);
     /* perf 2026-11-17: was getComputedStyle(main).position (forced a full style recalculation during load); the
