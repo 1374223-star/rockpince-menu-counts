@@ -3970,6 +3970,14 @@
     var main = document.getElementById('main-carousel'), thumbs = document.getElementById('thumbnail-carousel');
     if (!main || !thumbs) { return !!document.querySelector('.home-body') ? false : true; }
     if (main.querySelector('.rr-bn-arrows')) { return true; }
+    /* With Steady's leading, fit the extra thumbnail between the arrows and keep the CTA clear. */
+    var lead = main.querySelector('.splide__slide:first-child > a[href$="/steady-20628"]');
+    var nThumbs = thumbs.querySelectorAll('.splide__slide:not(.splide__slide--clone)').length;
+    if (lead && nThumbs) {
+      css += '@media (min-width:768px) and (max-width:1499px){' +
+        '#section-bannerslider .slider-thumbnails-wrapper--desktop{bottom:6px!important}' +
+        '#thumbnail-carousel .splide__list .splide__slide{width:clamp(40px,calc((100vw - 280px) / ' + nThumbs + '),96px)!important}}';
+    }
     var s = document.createElement('style'); s.id = 'rr-bn-arrows'; s.appendChild(document.createTextNode(css)); document.head.appendChild(s);
     /* perf 2026-11-17: was getComputedStyle(main).position (forced a full style recalculation during load); the
        slider is position:relative already (Splide CSS), the rule below only makes sure */
