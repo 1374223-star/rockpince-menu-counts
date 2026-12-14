@@ -7832,7 +7832,7 @@
   })();
 })();
 
-/* Christmas notice under the price. Discounts and selected in-store Phantom sizes
+/* Christmas notice under the price. Discounts, three Steady's models and selected in-store Phantom sizes
    get the green box through December 21, then no delivery promise. No brand overrides. */
 (function () {
   'use strict';
@@ -7871,14 +7871,14 @@
       '.rr-supxmas.rr-supxmas--ok b{margin:0 0 2px}';
     (document.head || document.documentElement).appendChild(st);
   }
-  function makeOk() {
+  function makeOk(steady) {
     css();
     var n = document.createElement('div');
     n.className = 'rr-supxmas rr-supxmas--ok';
     n.setAttribute('role', 'note');
     n.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
       'stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M7.8 12.4l2.9 2.9 5.6-6"/></svg>' +
-      '<div class="rr-supxmas-t"><b>Ez a termék karácsonyig megérkezik!</b>' +
+      '<div class="rr-supxmas-t"><b>' + (steady ? 'Megérkezik karácsonyig!' : 'Ez a termék karácsonyig megérkezik!') + '</b>' +
       'Ha december 21-ig megrendeled, karácsony előtt nálad lesz.</div>';
     return n;
   }
@@ -7941,10 +7941,11 @@
     var box = document.querySelector('.product-cart-box'), p = window.ShopRenter && window.ShopRenter.product;
     if (!box || !p) { return false; }
     if (box.querySelector('.rr-supxmas')) { done = true; return true; }
-    if (box.querySelector('.product-price--special')) {
+    var steady = /^(254539|303441|303442)$/.test(String(p.id));
+    if (steady || box.querySelector('.product-price--special')) {
       if (today >= OK_UNTIL) { done = true; return true; }
       done = true;
-      var ok = makeOk(), pr = box.querySelector('.product-page-price');
+      var ok = makeOk(steady), pr = box.querySelector('.product-page-price');
       if (pr && pr.parentNode === box) { box.insertBefore(ok, pr.nextSibling); } else { box.insertBefore(ok, box.firstChild); }
       return true;
     }
