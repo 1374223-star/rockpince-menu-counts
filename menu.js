@@ -159,6 +159,12 @@
       element.setAttribute('data-rr-count-applied', '1');
       return;
     }
+    /* Keep the old boot menu label in sync while Shoprenter still serves STEADY in its navigation. */
+    if (exactId && String(id) === '20628' && element.tagName === 'A' &&
+        data[id][0] === "Steady's" && element.textContent.trim() === 'STEADY') {
+      var label = element.querySelector('b') || element;
+      if (!label.children.length) { label.textContent = data[id][0]; }
+    }
     var textMatches = normalize(bare(element.textContent)) === normalize(data[id][0]);
     if (exactId) {
       if (!normalize(bare(element.textContent))) { return; }
