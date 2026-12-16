@@ -7975,7 +7975,7 @@
     if (key && shelf === null) { return true; }   /* the shelf file is on its way; it calls put() again */
     done = true;
     if (key && shelf && shelf[key] && shelf[key].length) { phantom(box, shelf[key]); return true; }
-    var n = make('Lehet, hogy ez a termék már nem érkezik meg karácsonyig.');
+    var n = make('Ez a termék már nem érkezik meg karácsonyig.');
     var price = box.querySelector('.product-page-price');
     if (price && price.parentNode === box) { box.insertBefore(n, price.nextSibling); } else { box.insertBefore(n, box.firstChild); }
     return true;
