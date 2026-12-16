@@ -2679,12 +2679,12 @@
        with the holiday opening hours every 5 s. Both messages sit in one grid cell, so the bar keeps the height of the
        longer one and nothing below it moves. After 24 Dec only the opening hours stay, until 3 Jan (owner 2026-12-02). */
     var msgs = [], links = [], labels = [];
-    /* owner 2026-12-07: "MINDEN MÁR NEM ÉRKEZIK MEG KARÁCSONYIG, KÉSZLETINFÓRÓL ÉRDEKLŐDJ A SZÁMON", written properly.
-       A tap calls the shop on phones (touch screens), desktops open the shop page. */
+    /* December rush: put e-mail first, then the delivery reminder and opening hours. */
     if (today <= XMAS_UNTIL) {
-      var touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-      msgs.push('Már nem minden érkezik meg karácsonyig, készletinfóról érdeklődj a +36&nbsp;70&nbsp;588&nbsp;2134 számon!');
-      links.push(touch ? 'tel:+36705882134' : '/uzletunk'); labels.push(touch ? 'Hívj minket' : 'Üzletünk');
+      msgs.push('A karácsonyi hajtás és a sok rendelés miatt telefonon most nagyon nehéz elérni minket. Írj inkább az info@ragnarock.hu címre!');
+      links.push('mailto:info@ragnarock.hu'); labels.push('Telefonon most nehezen vagyunk elérhetők. Írj az info@ragnarock.hu címre!');
+      msgs.push('Már nem minden termék érkezik meg karácsonyig. Készletinfóért írj nekünk vagy nézz be a boltunkba!');
+      links.push('/uzletunk'); labels.push('Karácsonyi szállítás és üzletünk');
     }
     if (today <= HOLIDAY_UNTIL) { msgs.push(holidayHtml(today)); links.push('/uzletunk'); labels.push('Ünnepi nyitvatartás'); }
     var bar = el('div', 'rr-xmas', '<span class="rr-xmas-text rr-xmas-msgs">' + msgs.map(function (m, i) {
@@ -4289,7 +4289,9 @@
     var maps = 'https://www.google.com/maps/search/' + encodeURIComponent('Dózsa György út 19, 1146 Budapest');
     box.innerHTML =
       '<div class="rr-ct">' +
-      '<p class="lead">Kérdésed van egy termékről, méretről vagy a rendelésedről? Írj vagy hívj, szívesen segítünk.</p>' +
+      '<p class="lead">' + (Date.now() < Date.UTC(2026, 11, 24, 23) ?
+        'A karácsonyi hajtás és a megnövekedett rendelésszám miatt sokszor csak hosszabb várakozás után tudjuk felvenni a telefont. Előfordulhat, hogy többszöri próbálkozásra sem érsz el minket. Kérjük, inkább írj e-mailt! Ha a rendelésedről érdeklődsz, írd meg a rendelésszámot is. Köszönjük a türelmedet!' :
+        'Kérdésed van egy termékről, méretről vagy a rendelésedről? Írj vagy hívj, szívesen segítünk.') + '</p>' +
       '<div class="btns">' +
         '<a class="big" href="mailto:info@ragnarock.hu"><span class="ic">' + IC.mail + '</span><span><small>E-mail</small><b>info@ragnarock.hu</b></span></a>' +
         '<a class="big" href="tel:+36705882134"><span class="ic">' + IC.tel + '</span><span><small>Telefon</small><b>+36 70 588 2134</b></span></a>' +
@@ -7904,8 +7906,10 @@
     n.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" ' +
       'stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v5.5l3.5 2"/></svg>' +
       '<div class="rr-supxmas-t"><b>' + head + '</b>' +
-      'Csak akkor rendeld meg, ha ez így is jó neked. Készlet&shy;információért hívj minket a <a class="rr-supxmas-tel" href="tel:' + PHONE + '">' + PHONE_TXT + '</a> számon (hétköznap <span class="rr-supxmas-hrs">12:30-18:00</span>), vagy nézz be a boltunkba: ' +
-      '<a href="' + MAPS + '" target="_blank" rel="noopener">' + ADDR.replace('1146 ', '1146&nbsp;').replace('út 19.', 'út&nbsp;19.') + '</a></div>';
+      'Csak akkor rendeld meg, ha ez így is jó neked. A karácsonyi hajtás miatt telefonon most nagyon nehéz elérni minket. ' +
+      'Készletinfóért írj az <a href="mailto:info@ragnarock.hu">info@ragnarock.hu</a> címre, vagy nézz be a boltunkba! ' +
+      '<a href="' + MAPS + '" target="_blank" rel="noopener">' + ADDR.replace('1146 ', '1146&nbsp;').replace('út 19.', 'út&nbsp;19.') + '</a><br>' +
+      '<a class="rr-supxmas-tel" href="tel:' + PHONE + '">' + PHONE_TXT + '</a> (hétköznap <span class="rr-supxmas-hrs">12:30–18:00</span>)</div>';
     return n;
   }
   /* Phantom boot: stock key = first two parts of the SKU (9002.2.8 -> 9002.2), the same key as the owner's sheet */
