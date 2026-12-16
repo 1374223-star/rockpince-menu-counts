@@ -5034,11 +5034,13 @@
   function render() {
     var items = data || [], total = 0, html = '', pcs = 0;
     items.forEach(function (i) {
-      total += i.totalNumber || 0; pcs += i.quantity || 1;
+      /* Shoprenter can return numeric strings for cart items. */
+      var qty = Number(i.quantity) || 1, lineTotal = Number(i.totalNumber) || 0;
+      total += lineTotal; pcs += qty;
       var opt = (i.option || []).map(function (o) { return esc(o.value || o.name); }).filter(Boolean).join(', ');
       html += '<a class="it" href="' + esc(i.href) + '"><img src="' + esc(i.imageUrl) + '" alt="" loading="lazy"><div>' +
         '<div class="nm">' + esc((i.name || '').trim()) + '</div>' + (opt ? '<div class="op">' + opt + '</div>' : '') + '</div>' +
-        '<div class="pr">' + fmt(i.totalNumber || 0) + (i.quantity > 1 ? '<small>' + i.quantity + ' db</small>' : '') + '</div></a>';
+        '<div class="pr">' + fmt(lineTotal) + (qty > 1 ? '<small>' + qty + ' db</small>' : '') + '</div></a>';
     });
     var left = Math.max(0, FREE - total), pct = Math.min(100, total / FREE * 100);
     box.querySelector('.hd').textContent = 'Kosár (' + pcs + ' termék)';
