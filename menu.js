@@ -6002,7 +6002,7 @@
    "Vetted már? Mutasd meg" box first in the slot (photos or not), the Hűségprogram page (informationid_72) gets one above
    "Így működik", and /vasarloink-fotoi without a link asks for the order number + email (photo web app a=find, deploy
    @55) and then shows the same upload form. ?p=<product id> preselects that product, ?o= fills the order number. The
-   menu link "Fotó feltöltés" is the next block. */
+   menu link opens the wall. Existing personal links and #feltoltes still open the form. */
 (function () {
   'use strict';
   var cls = document.body ? document.body.className : '';
@@ -6015,7 +6015,6 @@
   var PAGE = '/vasarloink-fotoi';
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function huDate(d) { var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(d || ''); return m ? m[1] + '. ' + m[2] + '. ' + m[3] + '.' : ''; }
   function getJSON(url, done) {
     var x = new XMLHttpRequest();
     x.open('GET', url, true);
@@ -6034,11 +6033,6 @@
     '.rr-ugc-thumb img{display:block;width:150px;height:150px;object-fit:cover}' +
     '.rr-ugc-thumb span{display:block;padding:6px 8px;font-size:12px;color:#c9d8e6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     '.rr-ugc-more{text-align:center;margin-top:12px}.rr-ugc-more a{color:#9fd6f7}' +
-    '.rr-ugc-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:10px}' +
-    '.rr-ugc-card{border:1px solid #3a7aa6;border-radius:10px;overflow:hidden;background:#06243b}' +
-    '.rr-ugc-card img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;cursor:zoom-in}' +
-    '.rr-ugc-card div{padding:10px 12px;font-size:14px;color:#c9d8e6;line-height:1.45}.rr-ugc-card a{color:#9fd6f7}' +
-    '.rr-ugc-card i{display:block;color:#fff;font-style:normal;margin-top:4px}' +
     '.rr-ugc-box{border:1px solid #3a7aa6;border-radius:12px;background:#06243b;padding:22px;margin:10px 0 30px;color:#c9d8e6;max-width:760px}' +
     '.rr-ugc-box h2{color:#fff;margin:0 0 12px;font-size:22px}.rr-ugc-box label{display:block;margin:10px 0;cursor:pointer}' +
     '.rr-ugc-box textarea{width:100%;min-height:70px;border-radius:6px;border:1px solid #3a7aa6;background:#000c1a;color:#fff;padding:8px}' +
@@ -6047,7 +6041,7 @@
     '.rr-ugc-prev{max-width:220px;max-height:220px;border-radius:8px;display:none;margin:8px 0}' +
     '.rr-ugc-lb{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:100000;display:flex;align-items:center;justify-content:center;flex-direction:column;cursor:zoom-out;padding:20px}' +
     '.rr-ugc-lb img{max-width:100%;max-height:85vh;border-radius:8px}.rr-ugc-lb div{color:#fff;margin-top:10px;text-align:center}' +
-    '@media (max-width:767px){.rr-ugc-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.rr-ugc-thumb,.rr-ugc-thumb img{width:120px}.rr-ugc-thumb img{height:120px}}' +
+    '@media (max-width:767px){.rr-ugc-thumb,.rr-ugc-thumb img{width:120px}.rr-ugc-thumb img{height:120px}}' +
     '.rr-ugc-cta{display:flex;align-items:center;gap:18px;border:2px solid #e52421;border-radius:12px;background:#06243b;padding:16px 20px;margin:16px 0 26px;color:#c9d8e6}' +
     '.rr-ugc-cta svg{flex:0 0 46px;width:46px;height:46px;fill:none;stroke:#fff;stroke-width:1.6;stroke-linejoin:round}' +
     '.rr-ugc-cta b{display:block;color:#fff;font-size:18px;line-height:1.3;margin-bottom:3px}.rr-ugc-cta span{display:block;font-size:14px;line-height:1.5}' +
@@ -6079,7 +6073,7 @@
   function lightbox(p) {
     var lb = document.createElement('div');
     lb.className = 'rr-ugc-lb';
-    lb.innerHTML = '<img alt="" src="' + BASE + esc(p.id) + '.webp"><div>' + esc(p.n) + (p.c ? ': ' + esc(p.c) : '') + '</div>';
+    lb.innerHTML = '<img alt="' + esc(p.pn) + '" src="' + BASE + esc(p.id) + '.webp"><div>' + esc(p.n || p.pn) + (p.c ? ': ' + esc(p.c) : '') + '</div>';
     function close() { lb.remove(); document.removeEventListener('keydown', key); }
     function key(e) { if (e.key === 'Escape') { close(); } }
     lb.addEventListener('click', close);
@@ -6123,7 +6117,7 @@
     mine.slice(0, 12).forEach(function (p) {
       var t = document.createElement('div');
       t.className = 'rr-ugc-thumb';
-      t.innerHTML = '<img loading="lazy" alt="Vásárlói fotó: ' + esc(p.pn) + '" src="' + BASE + esc(p.id) + '_t.webp"><span>' + esc(p.n) + '</span>';
+      t.innerHTML = '<img loading="lazy" alt="Vásárlói fotó: ' + esc(p.pn) + '" src="' + BASE + esc(p.id) + '_t.webp">' + (p.n ? '<span>' + esc(p.n) + '</span>' : '');
       t.addEventListener('click', function () { lightbox(p); });
       row.appendChild(t);
     });
@@ -6132,25 +6126,94 @@
     if (anchor) { anchor.parentNode.insertBefore(box, anchor); }
   }
 
-  /* ---------- gallery ---------- */
-  function gallery(root, list) {
-    var wrap = document.createElement('div');
-    if (!list || !list.length) {
-      wrap.innerHTML = '<p>Hamarosan itt lesznek az első fotók.</p>';
-      root.appendChild(wrap);
-      return;
+  /* Full, uncropped approved pictures. Each tile is one ordinary product link. */
+  function gallery(root) {
+    var status = document.createElement('div');
+    status.setAttribute('role', 'status');
+    root.appendChild(status);
+    function load() {
+      status.textContent = 'Fotók betöltése…';
+      getJSON(BASE + 'photos.json', function (feed) {
+        if (!feed || !Array.isArray(feed.photos)) {
+          status.innerHTML = 'A fotókat most nem sikerült betölteni. <button type="button" class="rr-wall-btn">Újra</button>';
+          status.querySelector('button').onclick = load;
+          return;
+        }
+        var wrap = document.createElement('div');
+        wrap.className = 'rr-wall-grid';
+        feed.photos.forEach(function (p) {
+          if (!p || !/^[a-zA-Z0-9]+$/.test(p.id || '') || !/^[1-9]\d*$/.test(p.p || '')) { return; }
+          var card = document.createElement('a'), img = document.createElement('img'), name = document.createElement('span');
+          card.className = 'rr-wall-item';
+          card.href = productUrl(p.p);
+          name.textContent = p.pn || 'Termék megtekintése';
+          img.alt = '';
+          img.loading = wrap.children.length < 4 ? 'eager' : 'lazy';
+          img.decoding = 'async';
+          if (p.w > 0 && p.h > 0) { img.width = p.w; img.height = p.h; }
+          img.onerror = function () {
+            if (img.src === BASE + p.id + '.webp') { img.src = BASE + p.id + '_t.webp'; }
+            else { img.remove(); }
+          };
+          img.src = BASE + p.id + '.webp';
+          card.appendChild(img);
+          card.appendChild(name);
+          wrap.appendChild(card);
+        });
+        status.textContent = wrap.childElementCount ? '' : 'Hamarosan itt lesznek az első fotók.';
+        root.appendChild(wrap);
+      });
     }
-    wrap.className = 'rr-ugc-grid';
-    list.forEach(function (p) {
-      var c = document.createElement('div');
-      c.className = 'rr-ugc-card';
-      c.innerHTML = '<img loading="lazy" alt="Vásárlói fotó: ' + esc(p.pn) + '" src="' + BASE + esc(p.id) + '_t.webp">' +
-        '<div><a href="' + productUrl(p.p) + '">' + esc(p.pn) + '</a><br>' + esc(p.n) + (p.d ? ', ' + huDate(p.d) : '') +
-        (p.c ? '<i>' + esc(p.c) + '</i>' : '') + '</div>';
-      c.querySelector('img').addEventListener('click', function () { lightbox(p); });
-      wrap.appendChild(c);
+    load();
+  }
+
+  function photoPage(root) {
+    var css = document.createElement('style');
+    css.textContent =
+      '.informationid_103 .rr-wall-wide{flex:0 0 100%!important;width:100%!important;max-width:100%!important}' +
+      '#rr-photos .rr-wall-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:0 0 22px}' +
+      '#rr-photos .rr-wall-bar span{font-size:16px;line-height:1.5}' +
+      '#rr-photos .rr-wall-btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border:0;border-radius:5px;background:#d81e1b;color:white;padding:13px 20px;font:inherit;font-weight:700;cursor:pointer}' +
+      '#rr-photos .rr-wall-btn:hover{background:#bb1614}#rr-photos .rr-wall-btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8}' +
+      '#rr-photos .rr-wall-grid{--gap:16px;column-count:4;column-gap:var(--gap);padding-bottom:18px;text-align:left}' +
+      '#rr-photos a.rr-wall-item{display:inline-block;vertical-align:top;break-inside:avoid;width:100%;margin:0 0 var(--gap);background:#06243b;color:white!important;border-radius:8px;overflow:hidden;text-decoration:none!important;box-shadow:0 1px 5px #0003}' +
+      '#rr-photos .rr-wall-item img{display:block;width:100%!important;height:auto!important;margin:0!important;padding:0!important;border:none;border-radius:0}' +
+      '#rr-photos .rr-wall-item span{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:13px 14px;font-size:14px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}' +
+      '#rr-photos .rr-wall-item span:after{content:"";flex:none;width:8px;height:8px;border-top:2px solid currentColor;border-right:2px solid currentColor;transform:rotate(45deg)}' +
+      '#rr-photos .rr-wall-item:hover{background:#104362}#rr-photos :is(.rr-wall-btn,.rr-wall-item):focus-visible{outline:3px solid #ef3933;outline-offset:3px}' +
+      '#rr-photos [hidden]{display:none!important}#rr-photos .rr-ugc-box{scroll-margin-top:135px;margin:0 auto 26px}' +
+      '@media(max-width:1100px){#rr-photos .rr-wall-grid{column-count:3}}' +
+      '@media(max-width:767px){#rr-photos .rr-wall-grid{column-count:2;--gap:10px}#rr-photos .rr-wall-item span{font-size:12px;padding:10px}#rr-photos .rr-wall-bar span{font-size:14px}#rr-photos .rr-wall-btn{width:100%}}';
+    document.head.appendChild(css);
+    var col = root.closest('.column-content'), side = col && col.nextElementSibling;
+    if (side && side.matches('aside.column-right') && !side.childElementCount && !side.textContent.trim()) {
+      col.classList.add('rr-wall-wide');
+      side.hidden = true;
+    }
+    var intro = root.previousElementSibling;
+    if (intro && intro.tagName === 'P' && intro.textContent.indexOf('Így néznek ki a termékeink') === 0) { intro.hidden = true; }
+    var token = param('t'), bar = document.createElement('div'), upload = document.createElement('div'), wall = document.createElement('div');
+    bar.className = 'rr-wall-bar';
+    bar.innerHTML = '<span>Kattints a fotóra, és nézd meg a terméket!</span><button type="button" class="rr-wall-btn" aria-controls="rr-photo-upload"></button>';
+    var toggle = bar.querySelector('button');
+    upload.id = 'rr-photo-upload';
+    root.appendChild(bar);
+    root.appendChild(upload);
+    root.appendChild(wall);
+    function show(open) {
+      upload.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.innerHTML = open ? 'Feltöltés bezárása' : CAM + 'Fotó feltöltése';
+      if (open && !upload.firstChild) {
+        if (token) { form(upload, token); } else { finder(upload); }
+      }
+    }
+    toggle.onclick = function () { show(upload.hidden); };
+    window.addEventListener('hashchange', function () {
+      if (location.hash === '#feltoltes') { show(true); }
     });
-    root.appendChild(wrap);
+    show(!!(token || param('o') || param('p') || location.hash === '#feltoltes'));
+    gallery(wall);
   }
 
   /* ---------- upload form ---------- */
@@ -6284,11 +6347,7 @@
     if (onPage) {
       var root = document.getElementById('rr-photos');
       if (!root) { return; }
-      var t = param('t');
-      var formRoot = document.createElement('div'), galRoot = document.createElement('div');
-      root.appendChild(formRoot); root.appendChild(galRoot);
-      if (t) { form(formRoot, t); } else { finder(formRoot); }
-      getJSON(BASE + 'photos.json', function (j) { gallery(galRoot, j && j.photos); });
+      photoPage(root);
       return;
     }
     if (onLoyalty) {
@@ -6305,7 +6364,7 @@
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', run); } else { run(); }
 })();
 
-/* "Fotó feltöltés" menu link (owner 2026-12-03, customer photo upload made obvious): in the top menu row right after
+/* "Vásárlói fotók" menu link: in the top menu row right after
    Hűségprogram, and in the phone menu after Hűségprogram. Desktop: it shows only where the row has room (no second
    line, no overlap with the open/closed chip), checked once after the other added links are in and again on resize
    (debounced), never per frame. */
@@ -6313,11 +6372,11 @@
   'use strict';
   if (window.__rrPhotoNav) { return; }
   window.__rrPhotoNav = true;
-  var HREF = '/vasarloink-fotoi#feltoltes';
+  var HREF = '/vasarloink-fotoi';
   function add(nav, after) {
     var c = after.cloneNode(false), a = nav.cloneNode(false);
     c.removeAttribute('id'); a.removeAttribute('id'); a.removeAttribute('title');
-    a.setAttribute('href', HREF); a.textContent = 'Fotó feltöltés'; a.className = (a.className + ' rr-ugc-nav').trim();
+    a.setAttribute('href', HREF); a.textContent = 'Vásárlói fotók'; a.className = (a.className + ' rr-ugc-nav').trim();
     c.appendChild(a);
     after.parentNode.insertBefore(c, after.nextSibling);
     return c;
@@ -6333,22 +6392,48 @@
     });
     return m;
   }
-  /* not fitting = taken out of the list, not hidden: a hidden last item still gives Hűségprogram the in-between margin
-     (9 px shift seen 2026-12-03) */
+  /* Prefer the full label. When the contact links need room, use a short label or a camera. */
   function fit(li, after, bar) {
     if (li.parentNode) { li.parentNode.removeChild(li); }
+    bar.classList.remove('rr-wall-tight');
     var base = minLeft(bar);
     after.parentNode.insertBefore(li, after.nextSibling);
-    var ul = li.parentNode, items = [].filter.call(ul.children, function (x) { return x.offsetParent; });
-    var wraps = items.some(function (x) { return x.offsetTop !== items[0].offsetTop; }), now = minLeft(bar);
-    if (wraps || now < base - 1 || now < 0 || li.getBoundingClientRect().right > document.documentElement.clientWidth) { ul.removeChild(li); }
+    var ul = li.parentNode, a = li.firstElementChild;
+    function fits() {
+      var items = [].filter.call(ul.children, function (x) { return x.offsetParent; });
+      var now = minLeft(bar);
+      return now >= 0 && now >= Math.min(base, 12) - 1 && li.getBoundingClientRect().right <= document.documentElement.clientWidth &&
+        !items.some(function (x) { return x.offsetTop !== items[0].offsetTop; });
+    }
+    a.textContent = 'Vásárlói fotók';
+    a.title = 'Vásárlói fotók';
+    a.setAttribute('aria-label', a.title);
+    if (fits()) { return; }
+    a.textContent = 'Fotófal';
+    if (fits()) { return; }
+    bar.classList.add('rr-wall-tight');
+    a.textContent = 'Vásárlói fotók';
+    if (fits()) { return; }
+    a.textContent = 'Fotófal';
+    if (fits()) { return; }
+    a.innerHTML = '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 8q0-2 2-2h4l2-2h4l2 2h4q2 0 2 2v10q0 2-2 2H4q-2 0-2-2Z"/><circle cx="12" cy="13" r="4"/></svg>';
+    if (!fits()) { ul.removeChild(li); bar.classList.remove('rr-wall-tight'); }
   }
   function top() {
     if (document.querySelector('.headermenu-list a.rr-ugc-nav')) { return; }
     var nav = document.querySelector('.headermenu-list a.nav-link[href*="husegprogram"]'), item = nav && nav.closest('li');
     if (!item) { return; }
+    var style = document.createElement('style');
+    style.textContent = '.header-top-row.rr-wall-tight .headermenu-list > li .nav-link{padding-left:4px!important;padding-right:4px!important}' +
+      '.header-top-row.rr-wall-tight .rr-social-top{gap:4px!important}' +
+      '@media(min-width:992px) and (max-width:1199px){.header-top-row.rr-wall-tight .headermenu-list{flex-wrap:nowrap!important;white-space:nowrap;gap:0!important;padding:0!important}' +
+      '.header-top-row.rr-wall-tight{column-gap:10px!important}.header-top-row.rr-wall-tight .rr-open{margin-right:0!important}' +
+      '.header-top-row.rr-wall-tight .headermenu-list>li{padding:0!important;margin:0!important}' +
+      '.header-top-row.rr-wall-tight .headermenu-list>li .nav-link{font-size:11px!important}}';
+    document.head.appendChild(style);
     var bar = item.closest('.header-top-row') || item.parentNode.parentNode, li = add(nav, item), t = 0;
     fit(li, item, bar);
+    if (document.fonts) { document.fonts.ready.then(function () { fit(li, item, bar); }); }
     window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(function () { fit(li, item, bar); }, 250); });
   }
   function phone(tries) {
