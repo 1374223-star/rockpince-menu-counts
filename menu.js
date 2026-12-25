@@ -2059,21 +2059,7 @@
   /* shop closed on these dates: no "MOST NYITVA". Owner 2026-12-02: open 28-30 Dec at the usual hours, so the closed
      stretches are 24-27 Dec (27 is a Sunday) and 31 Dec to 3 Jan (3 is a Sunday), open again Monday 4 Jan. */
   var CLOSED_DATES = ['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-31', '2027-01-01', '2027-01-02'];
-  var XMAS_UNTIL = '2026-12-24';   /* the gift reminder in the Christmas bar */
-  /* owner 2026-11-30: holiday opening hours, the two weekends before Christmas (Saturday 2 hours longer, Sunday open).
-     Owner 2026-12-02: "each sunday is 2 hours longer", so all four days are 10-16.
-     The open/closed chip uses them, and the Christmas bar shows the holiday rows in turns until HOLIDAY_UNTIL.
-     Owner 2026-11-30: one line of dates and hours was "awfully confusing": a small heading, then one row per stretch.
-     Each row leaves the bar the day after its last date. */
-  var EXTRA_HOURS = { '2026-12-12': [10, 16], '2026-12-13': [10, 16], '2026-12-19': [10, 16], '2026-12-20': [10, 16] };
-  var HOLIDAY_ROWS = [['2026-12-20', 'Dec. 12-13., 19-20.: 10-16'], ['2026-12-27', 'Dec. 24-27.: zárva'],
-                      ['2026-12-30', 'Dec. 28-30.: 12-18'], ['2027-01-03', 'Dec. 31.-jan. 3.: zárva']];
-  var HOLIDAY_UNTIL = '2027-01-03';   /* also the bar's last day: early_head.html holds its place until then */
-  function holidayHtml(today) {
-    return '<span class="rr-xmas-h">Ünnepi nyitvatartás</span>' + HOLIDAY_ROWS.filter(function (r) { return today <= r[0]; })
-      .map(function (r) { return '<span class="rr-xmas-d">' + r[1] + '</span>'; }).join(' ');
-  }
-  function hoursOn(ymd, dow) { return EXTRA_HOURS[ymd] || (CLOSED_DATES.indexOf(ymd) >= 0 ? null : HOURS[dow]); }
+  function hoursOn(ymd, dow) { return CLOSED_DATES.indexOf(ymd) >= 0 ? null : HOURS[dow]; }
   function addDays(ymd, k) {
     return new Date(Date.UTC(+ymd.slice(0, 4), +ymd.slice(5, 7) - 1, +ymd.slice(8, 10)) + k * 864e5).toISOString().slice(0, 10);
   }
@@ -2669,41 +2655,18 @@
     a.innerHTML = '<i></i>' + text;
   }
 
-  /* ---------- 13 christmas bar ---------- */
+  /* 13 Holiday greeting. The open/closed indicator still follows the shop calendar. */
   function xmasBar() {
-    var today = budapestNow().ymd;
-    if ((today > XMAS_UNTIL && today > HOLIDAY_UNTIL) || document.querySelector('.rr-xmas')) { return; }
+    var root = document.documentElement;
+    if (budapestNow().ymd > '2026-12-26') {
+      var flags = root.getAttribute('data-rr-early') || '';
+      if (!/\bnoxmas\b/.test(flags)) { root.setAttribute('data-rr-early', (flags + ' noxmas').trim()); }
+      return;
+    }
+    if (document.querySelector('.rr-xmas')) { return; }
     var head = document.querySelector('.header');
     if (!head) { return; }
-    /* owner 2026-11-14: this text only, in caps (the .rr-xmas style is uppercase). Owner 2026-11-30: it takes turns
-       with the holiday opening hours every 5 s. Both messages sit in one grid cell, so the bar keeps the height of the
-       longer one and nothing below it moves. After 24 Dec only the opening hours stay, until 3 Jan (owner 2026-12-02). */
-    var msgs = [], links = [], labels = [];
-    /* December rush: put e-mail first, then the delivery reminder and opening hours. */
-    if (today <= XMAS_UNTIL) {
-      msgs.push('A karácsonyi hajtás és a sok rendelés miatt telefonon most nagyon nehéz elérni minket. Írj inkább az info@ragnarock.hu címre!');
-      links.push('mailto:info@ragnarock.hu'); labels.push('Telefonon most nehezen vagyunk elérhetők. Írj az info@ragnarock.hu címre!');
-      msgs.push('Már nem minden termék érkezik meg karácsonyig. Készletinfóért írj nekünk vagy nézz be a boltunkba!');
-      links.push('/uzletunk'); labels.push('Karácsonyi szállítás és üzletünk');
-    }
-    if (today <= HOLIDAY_UNTIL) { msgs.push(holidayHtml(today)); links.push('/uzletunk'); labels.push('Ünnepi nyitvatartás'); }
-    var bar = el('div', 'rr-xmas', '<span class="rr-xmas-text rr-xmas-msgs">' + msgs.map(function (m, i) {
-      return '<span class="rr-xmas-m' + (i ? ' rr-xmas-hide' : '') + '">' + m + '</span>';
-    }).join('') + '</span>');
-    var shown = 0;
-    /* a tap leads to the gift finder (owner 2026-11-18), or to the shop page while the opening hours show */
-    bar.style.cursor = 'pointer'; bar.setAttribute('role', 'link'); bar.setAttribute('aria-label', labels[0]);
-    bar.addEventListener('click', function () { location.href = links[shown] || links[0]; });
-    if (msgs.length > 1) {
-      setInterval(function () {   /* one class swap every 5 s; the fade is a CSS opacity transition */
-        if (document.hidden) { return; }
-        var m = bar.querySelectorAll('.rr-xmas-m');
-        m[shown].classList.add('rr-xmas-hide');
-        shown = (shown + 1) % m.length;
-        m[shown].classList.remove('rr-xmas-hide');
-        bar.setAttribute('aria-label', labels[shown]);
-      }, 5000);
-    }
+    var bar = el('div', 'rr-xmas', '<span class="rr-xmas-text">Boldog karácsonyt és kellemes ünnepeket kívánunk mindenkinek!</span>');
     var top = head.closest('.section-wrapper') || head;
     top.parentNode.insertBefore(bar, top);
   }
@@ -2806,7 +2769,7 @@
 
 /* Round 6 (owner 2026-11-14): menu dropdown centred (was stuck to the left edge on wide screens),
    tighter / bigger advantages strip ("very airy ... too much empty space"), TikTok next to Facebook and
-   Instagram + the same buttons at the top of the page, light snowfall on the red Christmas bar. */
+   Instagram + the same buttons at the top of the page. */
 (function () {
   'use strict';
   if (window.__rrRound6) { return; }
@@ -2839,28 +2802,9 @@
     '.rr-social-top { display: inline-flex; gap: 8px; align-items: center; margin-right: 14px; }' +
     '.rr-social-top a { display: inline-flex; width: 26px; height: 26px; }' +
     '.rr-social-top svg { width: 26px !important; height: 26px !important; }' +
-    /* Christmas bar v2 (owner 2026-11-14): ~15% taller, string lights on the top edge, canvas snowfall */
-    '.rr-xmas { position: relative; overflow: hidden; padding: 14px 14px 8px !important; font-size: 14px !important; }' +
-    '.rr-xmas-text { position: relative; z-index: 3; text-shadow: 0 1px 3px rgba(0,0,0,.45); }' +
-    '.rr-xmas-msgs { display: grid; } .rr-xmas-m { grid-area: 1 / 1; align-self: center; transition: opacity .5s, visibility .5s; }' +
-    '.rr-xmas-h { display: block; font-size: .82em; letter-spacing: .06em; opacity: .9; }' +
-    '.rr-xmas-d { display: inline-block; white-space: nowrap; margin: 0 .7em; }' +
-    '.rr-xmas-hide { opacity: 0; visibility: hidden; }' +
-    '.rr-xmas canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }' +
-    '.rr-lights { position: absolute; left: 0; right: 0; top: 0; height: 14px; z-index: 4; pointer-events: none; }' +
-    '.rr-lights svg { position: absolute; left: 0; top: 0; width: 100%; height: 8px; }' +
-    '.rr-bulb { position: absolute; top: 3px; width: 6px; height: 9px; border-radius: 45% 45% 50% 50% / 40% 40% 60% 60%;' +
-    ' }' +
-    '.rr-bgrp { position: absolute; inset: 0; animation: rrtwinkle 2.6s ease-in-out infinite; will-change: opacity; }' +
-    '.rr-bgrp.g2 { animation-delay: -1.3s; }' +
-    '.rr-xmas.rr-off .rr-bgrp { animation-play-state: paused; }' +
-    '.rr-bulb::before { content: ""; position: absolute; left: 1px; top: -2px; width: 4px; height: 3px; background: #2a2a2a; border-radius: 1px; }' +
-    '.rr-bulb.c0 { background: #ff4b4b; box-shadow: 0 0 6px 2px rgba(255,75,75,.75); }' +
-    '.rr-bulb.c1 { background: #4dff88; box-shadow: 0 0 6px 2px rgba(77,255,136,.7); }' +
-    '.rr-bulb.c2 { background: #ffd34d; box-shadow: 0 0 6px 2px rgba(255,211,77,.75); }' +
-    '.rr-bulb.c3 { background: #7fd4ff; box-shadow: 0 0 6px 2px rgba(127,212,255,.75); }' +
-    '@keyframes rrtwinkle { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }' +
-    '@media (prefers-reduced-motion: reduce) { .rr-bgrp { animation: none; } }';
+    '.rr-xmas {padding: 11px 14px !important; font-size: 14px !important; text-wrap: balance;}' +
+    '.rr-xmas-text {display: block; text-shadow: 0 1px 3px rgba(0,0,0,.35);}' +
+    '@media(max-width: 575px){.rr-xmas {font-size: 12.5px !important; padding: 9px 10px !important;}}';
   var style = document.createElement('style');
   style.id = 'rr-round6';
   style.appendChild(document.createTextNode(css));
@@ -3023,118 +2967,6 @@
     }
   }
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', start); } else { start(); }
-})();
-
-/* Christmas bar v2 (owner 2026-11-14): a string of twinkling lights hanging from the top edge and a real
-   snowfall (each flake its own size, speed, sideways sway and depth) drawn on a canvas behind the text.
-   Pauses when the bar is off screen or the tab is hidden; still lights and no snow for "reduce motion". */
-(function () {
-  'use strict';
-  if (window.__rrXmas2) { return; }
-  window.__rrXmas2 = true;
-  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function lights(bar) {
-    var box = document.createElement('div');
-    box.className = 'rr-lights';
-    var w = Math.max(bar.clientWidth, window.screen ? screen.width : 0), step = 30, n = Math.ceil(w / step) + 1, path = 'M0 2';  /* enough for a wider window later */
-    for (var i = 0; i < n; i++) { path += ' Q' + (i * step + step / 2) + ' 7 ' + ((i + 1) * step) + ' 2'; }
-    box.style.width = (n * step) + 'px';
-    box.innerHTML = '<svg viewBox="0 0 ' + (n * step) + ' 8" preserveAspectRatio="none"><path d="' + path +
-      '" fill="none" stroke="#1d2a1d" stroke-width="1.6"/></svg>';
-    /* perf (owner 2026-11-15): two groups that blink in turn (2 layers for the phone, not one per bulb) */
-    var groups = [document.createElement('div'), document.createElement('div')];
-    groups[0].className = 'rr-bgrp'; groups[1].className = 'rr-bgrp g2';
-    for (var j = 0; j < n; j++) {
-      var b = document.createElement('span');
-      b.className = 'rr-bulb c' + (j % 4);
-      b.style.left = (j * step + step / 2 - 3) + 'px';
-      groups[j % 2].appendChild(b);
-    }
-    box.appendChild(groups[0]); box.appendChild(groups[1]);
-    bar.appendChild(box);
-  }
-  function snow(bar) {
-    var c = document.createElement('canvas'), ctx = c.getContext && c.getContext('2d');
-    if (!ctx) { return; }
-    bar.appendChild(c);
-    var flakes = [], W = 0, H = 0, dpr = Math.min(window.devicePixelRatio || 1, 2), running = true, visible = true, last = 0;
-    function size() {
-      W = bar.clientWidth; H = bar.clientHeight;
-      c.width = W * dpr; c.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      var want = Math.round(W / 14);
-      while (flakes.length < want) { flakes.push(make(true)); }
-      flakes.length = want;
-    }
-    function make(anywhere) {
-      var z = Math.random();  /* depth: near flakes are bigger, faster, brighter */
-      return { x: Math.random() * W, y: anywhere ? Math.random() * H : -4, r: 0.6 + z * 1.9, v: 7 + z * 22,
-        sway: 4 + Math.random() * 10, phase: Math.random() * 6.28, freq: 0.6 + Math.random() * 1.2, a: 0.35 + z * 0.6 };
-    }
-    function frame(t) {
-      if (!running) { return; }
-      if (last && t - last < 30) { requestAnimationFrame(frame); return; }  /* ~30 fps is plenty for snow */
-      var dt = Math.min(0.08, (t - (last || t)) / 1000); last = t;
-      ctx.clearRect(0, 0, W, H);
-      for (var i = 0; i < flakes.length; i++) {
-        var f = flakes[i];
-        f.y += f.v * dt; f.phase += f.freq * dt;
-        if (f.y - f.r > H) { flakes[i] = f = make(false); }
-        var x = f.x + Math.sin(f.phase) * f.sway;
-        ctx.beginPath(); ctx.arc(x, f.y, f.r, 0, 6.2832);
-        ctx.fillStyle = 'rgba(255,255,255,' + f.a.toFixed(2) + ')'; ctx.fill();
-      }
-      if (visible && !document.hidden) { requestAnimationFrame(frame); } else { running = false; }
-    }
-    function resume() { if (!running && visible && !document.hidden) { running = true; last = 0; requestAnimationFrame(frame); } }
-    size();
-    window.addEventListener('resize', size);
-    document.addEventListener('visibilitychange', resume);
-    if (window.IntersectionObserver) {
-      new IntersectionObserver(function (e) { visible = e[0].isIntersecting; bar.classList.toggle('rr-off', !visible); resume(); }).observe(bar);
-    }
-    requestAnimationFrame(frame);
-  }
-  function cssSnow(bar) {
-    if (!document.getElementById('rr-snowcss')) {
-      var dot = function (x, y, r, a) { r = parseFloat(r);   /* r arrived as text: 'r + 0.6' made '1.50.6px', an invalid gradient, so phones had no snow */
-        return 'radial-gradient(circle at ' + x + 'px ' + y + 'px, rgba(255,255,255,' + a + ') ' + r.toFixed(1) + 'px, transparent ' + (r + 0.7).toFixed(1) + 'px)'; };
-      var near = [], far = [];
-      for (var i = 0; i < 14; i++) {
-        near.push(dot(Math.round(Math.random() * 180), Math.round(Math.random() * 120), (1.2 + Math.random() * 0.9).toFixed(1), (0.6 + Math.random() * 0.3).toFixed(2)));
-        far.push(dot(Math.round(Math.random() * 120), Math.round(Math.random() * 90), (0.6 + Math.random() * 0.5).toFixed(1), (0.3 + Math.random() * 0.25).toFixed(2)));
-      }
-      var st = document.createElement('style');
-      st.id = 'rr-snowcss';
-      st.textContent =
-        '.rr-snowl{position:absolute;left:0;right:0;top:-120px;height:calc(100% + 120px);z-index:2;pointer-events:none;will-change:transform;' +
-        'animation:rrsnow 7s linear infinite}' +
-        '.rr-snowl.n{background:' + near.join(',') + ';background-size:180px 120px}' +
-        '.rr-snowl.f{top:-90px;height:calc(100% + 90px);background:' + far.join(',') + ';background-size:120px 90px;animation-duration:11s}' +
-        '.rr-xmas.rr-off .rr-snowl{animation-play-state:paused}' +
-        '@keyframes rrsnow{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,120px,0)}}' +
-        '.rr-snowl.f{animation-name:rrsnowf}@keyframes rrsnowf{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,90px,0)}}';
-      document.head.appendChild(st);
-    }
-    var f = document.createElement('div'); f.className = 'rr-snowl f';
-    var n = document.createElement('div'); n.className = 'rr-snowl n';
-    bar.appendChild(f); bar.appendChild(n);
-    if (window.IntersectionObserver) {
-      new IntersectionObserver(function (e) { bar.classList.toggle('rr-off', !e[0].isIntersecting); }).observe(bar);
-    }
-  }
-  var tries = 0;
-  (function wait() {
-    var bar = document.querySelector('.rr-xmas');
-    if (!bar) { if (tries++ < 40) { setTimeout(wait, 150); } return; }
-    if (bar.getAttribute('data-rr-deco')) { return; }
-    bar.setAttribute('data-rr-deco', '1');
-    /* perf: decorate after the page has loaded, so it does not slow the first paint on older phones */
-    /* phones/tablets (owner 2026-11-15, top of page lagged): the canvas snow made the phone repaint the whole top
-       of the page every frame. There the snow is two dotted layers slid by the graphics chip instead (no repaint). */
-    var light = (window.matchMedia && matchMedia('(hover: none), (max-width: 991px)').matches);
-    function go() { setTimeout(function () { lights(bar); if (!reduce) { if (light) { cssSnow(bar); } else { snow(bar); } } }, 300); }
-    if (document.readyState === 'complete') { go(); } else { window.addEventListener('load', go); }
-  })();
 })();
 
 /* Admin quick "remove discount" (owner 2026-11-14): logged-in admin only (theme pencil links present).
@@ -4289,9 +4121,7 @@
     var maps = 'https://www.google.com/maps/search/' + encodeURIComponent('Dózsa György út 19, 1146 Budapest');
     box.innerHTML =
       '<div class="rr-ct">' +
-      '<p class="lead">' + (Date.now() < Date.UTC(2026, 11, 24, 23) ?
-        'A karácsonyi hajtás és a megnövekedett rendelésszám miatt sokszor csak hosszabb várakozás után tudjuk felvenni a telefont. Előfordulhat, hogy többszöri próbálkozásra sem érsz el minket. Kérjük, inkább írj e-mailt! Ha a rendelésedről érdeklődsz, írd meg a rendelésszámot is. Köszönjük a türelmedet!' :
-        'Kérdésed van egy termékről, méretről vagy a rendelésedről? Írj vagy hívj, szívesen segítünk.') + '</p>' +
+      '<p class="lead">Kérdésed van egy termékről, méretről vagy a rendelésedről? Írj vagy hívj, szívesen segítünk.</p>' +
       '<div class="btns">' +
         '<a class="big" href="mailto:info@ragnarock.hu"><span class="ic">' + IC.mail + '</span><span><small>E-mail</small><b>info@ragnarock.hu</b></span></a>' +
         '<a class="big" href="tel:+36705882134"><span class="ic">' + IC.tel + '</span><span><small>Telefon</small><b>+36 70 588 2134</b></span></a>' +
@@ -7933,147 +7763,4 @@
     gOk = gOk || watchGigs();
     if ((!sOk || !gOk) && tries++ < 30) { setTimeout(wait, 500); }
   })();
-})();
-
-/* Christmas notice under the price. Discounts, three Steady's models and selected in-store Phantom sizes
-   get the green box through December 21, then no delivery promise. No brand overrides. */
-(function () {
-  'use strict';
-  if (window.__rrSupXmas) { return; }
-  window.__rrSupXmas = true;
-  var UNTIL = '2026-12-25';
-  var OK_UNTIL = '2026-12-22';   /* green box while the Budapest date is before this, i.e. through 21 Dec 23:59 */
-  var PHONE = '+36705882134', PHONE_TXT = '+36 70 588 2134';
-  var ADDR = '1146 Budapest, Dózsa György út 19.';
-  var MAPS = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Rockpince RagnaRock, Dózsa György út 19, 1146 Budapest');
-  var SHELF = 'https://1374223-star.github.io/rockpince-menu-counts/assets/xmas/phantom_shelf.json';
-  var today = '';
-  try { today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Budapest', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); } catch (e) {}
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) { var d = new Date(); today = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
-  if (today >= UNTIL) { return; }
-  var done = false, shelf;   /* shelf: undefined = not asked, null = loading, false = no data, object = loaded */
-  function css() {
-    if (document.getElementById('rr-supxmas-css')) { return; }
-    var st = document.createElement('style');
-    st.id = 'rr-supxmas-css';
-    st.textContent = '.rr-supxmas{margin:12px 0 14px;padding:12px 14px 12px 14px;border:1px solid rgba(229,36,33,.55);border-left:4px solid #e52421;' +
-      'border-radius:6px;background:rgba(229,36,33,.10);color:#f2f2f2;font-size:14px;line-height:1.45;display:flex;gap:11px;align-items:flex-start;' +
-      'box-sizing:border-box;width:auto;max-width:100%;min-width:0;overflow:hidden}' +
-      '.rr-supxmas svg{flex:0 0 22px;width:22px;height:22px;margin-top:1px;color:#e52421}' +
-      /* 2026-12-04 owner "look buggy": the address was nowrap, so the text column grew past the box at some widths */
-      '.rr-supxmas .rr-supxmas-t{flex:1 1 0;min-width:0;overflow-wrap:break-word;white-space:normal}' +
-      '.rr-supxmas b{display:block;color:#fff;font-weight:800;margin:0 0 4px}' +
-      '.rr-supxmas a{color:#fff!important;font-weight:700;text-decoration:underline;text-underline-offset:2px}' +
-      '.rr-supxmas a.rr-supxmas-tel,.rr-supxmas .rr-supxmas-hrs{white-space:nowrap}' +
-      /* 992-1199 px: the buy box is only about 150 px wide, so no icon, tighter padding, slightly smaller text */
-      '@media (min-width:992px) and (max-width:1199px){.rr-supxmas{padding:10px 10px 10px 10px;font-size:13px}.rr-supxmas svg{display:none}}' +
-      '.rr-supxmas a:hover{color:#ff8a87!important}' +
-      /* green "will arrive" variant (owner 2026-12-07) */
-      '.rr-supxmas.rr-supxmas--ok{border-color:rgba(46,170,90,.6);border-left-color:#2eaa5a;background:rgba(46,170,90,.12)}' +
-      '.rr-supxmas.rr-supxmas--ok svg{color:#3ccf72}' +
-      '.rr-supxmas.rr-supxmas--ok b{margin:0 0 2px}';
-    (document.head || document.documentElement).appendChild(st);
-  }
-  function makeOk(steady) {
-    css();
-    var n = document.createElement('div');
-    n.className = 'rr-supxmas rr-supxmas--ok';
-    n.setAttribute('role', 'note');
-    n.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
-      'stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M7.8 12.4l2.9 2.9 5.6-6"/></svg>' +
-      '<div class="rr-supxmas-t"><b>' + (steady ? 'Megérkezik karácsonyig!' : 'Ez a termék karácsonyig megérkezik!') + '</b>' +
-      'Ha december 21-ig megrendeled, karácsony előtt nálad lesz.</div>';
-    return n;
-  }
-  function make(head) {
-    css();
-    var n = document.createElement('div');
-    n.className = 'rr-supxmas';
-    n.setAttribute('role', 'note');
-    n.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" ' +
-      'stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v5.5l3.5 2"/></svg>' +
-      '<div class="rr-supxmas-t"><b>' + head + '</b>' +
-      'Csak akkor rendeld meg, ha ez így is jó neked. A karácsonyi hajtás miatt telefonon most nagyon nehéz elérni minket. ' +
-      'Készletinfóért írj az <a href="mailto:info@ragnarock.hu">info@ragnarock.hu</a> címre, vagy nézz be a boltunkba! ' +
-      '<a href="' + MAPS + '" target="_blank" rel="noopener">' + ADDR.replace('1146 ', '1146&nbsp;').replace('út 19.', 'út&nbsp;19.') + '</a><br>' +
-      '<a class="rr-supxmas-tel" href="tel:' + PHONE + '">' + PHONE_TXT + '</a> (hétköznap <span class="rr-supxmas-hrs">12:30–18:00</span>)</div>';
-    return n;
-  }
-  /* Phantom boot: stock key = first two parts of the SKU (9002.2.8 -> 9002.2), the same key as the owner's sheet */
-  function phantomKey(p) {
-    if (!/phantom/i.test(String(p.name || ''))) { return ''; }
-    var s = String(p.sku || '').split('.');
-    return s.length >= 2 ? s[0] + '.' + s[1] : '';
-  }
-  function eu(label) { var m = /^\s*(\d{2})\b/.exec(label || ''); return m ? m[1] : (label || ''); }
-  function picked(box) {   /* EU sizes picked: the size buttons, or the shop's own dropdown where it is kept */
-    var out = [], b = box.querySelectorAll('.rr-psz button[aria-pressed="true"]');
-    for (var i = 0; i < b.length; i++) { out.push(eu(b[i].getAttribute('aria-label') || b[i].textContent)); }
-    if (!out.length) {
-      var sel = box.querySelector('.product-option__item select');
-      if (sel && sel.value && sel.selectedIndex >= 0) { out.push(eu(sel.options[sel.selectedIndex].text)); }
-    }
-    return out;
-  }
-  function phantom(box, sizes) {
-    var note = null, last = '';
-    function check() {
-      var selected = picked(box);
-      var off = selected.filter(function (s) { return sizes.indexOf(s) < 0; });
-      var head = !off.length ? (selected.length && today < OK_UNTIL ? 'ok' : '') : (selected.length > 1
-        ? 'A választott méretek közül nem mind van most a boltunkban, ezért lehet, hogy már nem érkeznek meg karácsonyig.'
-        : 'Ez a méret most nincs a boltunkban, ezért lehet, hogy már nem érkezik meg karácsonyig.');
-      if (head === last) { return; }
-      last = head;
-      if (note && note.parentNode) { note.parentNode.removeChild(note); }
-      note = null;
-      if (!head) { return; }
-      note = head === 'ok' ? makeOk() : make(head);
-      var grp = box.querySelector('.rr-psz') || box.querySelector('.product-option__item select');
-      var item = grp && (grp.closest('.product-option__item') || grp);
-      var price = box.querySelector('.product-page-price');
-      if (item && item.parentNode) { item.parentNode.insertBefore(note, item.nextSibling); }
-      else if (price && price.parentNode === box) { box.insertBefore(note, price.nextSibling); }
-      else { box.insertBefore(note, box.firstChild); }
-    }
-    document.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('.rr-psz')) { setTimeout(check, 0); } }, true);
-    document.addEventListener('change', function () { setTimeout(check, 0); }, true);
-    check();
-  }
-  function put() {
-    if (done) { return true; }
-    if (!document.body || !/\bproduct-page-body\b/.test(document.body.className)) { return true; }
-    var box = document.querySelector('.product-cart-box'), p = window.ShopRenter && window.ShopRenter.product;
-    if (!box || !p) { return false; }
-    if (box.querySelector('.rr-supxmas')) { done = true; return true; }
-    var steady = /^(254539|303441|303442)$/.test(String(p.id));
-    if (steady || box.querySelector('.product-price--special')) {
-      if (today >= OK_UNTIL) { done = true; return true; }
-      done = true;
-      var ok = makeOk(steady), pr = box.querySelector('.product-page-price');
-      if (pr && pr.parentNode === box) { box.insertBefore(ok, pr.nextSibling); } else { box.insertBefore(ok, box.firstChild); }
-      return true;
-    }
-    var key = phantomKey(p);
-    if (key && shelf === undefined) {
-      shelf = null;
-      var fail = setTimeout(function () { if (shelf === null) { shelf = false; put(); } }, 4000);
-      fetch(SHELF + '?v=' + Math.floor(Date.now() / 6e5)).then(function (r) { return r.ok ? r.json() : false; })
-        .then(function (j) { clearTimeout(fail); if (shelf === null) { shelf = j || false; put(); } })
-        .catch(function () { clearTimeout(fail); if (shelf === null) { shelf = false; put(); } });
-      return true;
-    }
-    if (key && shelf === null) { return true; }   /* the shelf file is on its way; it calls put() again */
-    done = true;
-    if (key && shelf && shelf[key] && shelf[key].length) { phantom(box, shelf[key]); return true; }
-    var n = make('Ez a termék már nem érkezik meg karácsonyig.');
-    var price = box.querySelector('.product-page-price');
-    if (price && price.parentNode === box) { box.insertBefore(n, price.nextSibling); } else { box.insertBefore(n, box.firstChild); }
-    return true;
-  }
-  var tries = 0;
-  (function go() {
-    if (!put() && tries++ < 20) { setTimeout(go, 300); }
-  })();
-  window.addEventListener('load', function () { setTimeout(put, 800); });
 })();
