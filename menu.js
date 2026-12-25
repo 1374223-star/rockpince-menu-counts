@@ -3776,24 +3776,6 @@
 
 /* Home banner on phones (owner 2026-11-15): no thumbnail chooser under the banner, just a left and a right arrow on
    the banner itself. The arrows click the (hidden) thumbnails, so the theme's own slider keeps doing the work. */
-/* Retire only the 2026 hours slide and the expired Phantom winter sale, with their thumbnails. */
-(function () {
-  var a = document.getElementById('main-carousel'), b = document.getElementById('thumbnail-carousel');
-  if (!a || !b || a.classList.contains('is-initialized') || b.classList.contains('is-initialized')) return;
-  var slides = a.querySelectorAll('.splide__slide'), thumbs = b.querySelectorAll('.splide__slide');
-  if (slides.length !== thumbs.length || slides.length < 2) return;
-  var hours = 'img[src*="/xmas_hours_v2_"][alt="ÜNNEPI NYITVATARTÁS"]';
-  var phantom = 'img[src*="/phantom_sale_v3_25327_mgz_"][alt="BAKANCS AKCIÓ"]';
-  var remaining = slides.length;
-  for (var i = slides.length - 1; i >= 0 && remaining > 1; i--) {
-    var exact = slides[i].querySelector(phantom) ? phantom : hours;
-    if (slides[i].querySelector(exact) && thumbs[i].querySelector(exact)) {
-      slides[i].parentNode.removeChild(slides[i]);
-      thumbs[i].parentNode.removeChild(thumbs[i]);
-      remaining--;
-    }
-  }
-})();
 (function () {
   'use strict';
   if (window.__rrBannerArrows) { return; }
